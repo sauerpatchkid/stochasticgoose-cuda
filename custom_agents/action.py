@@ -22,6 +22,7 @@ sys.path.append(os.path.dirname(__file__))  # Add current directory to path
 from utils import setup_experiment_directory, setup_logging_for_experiment, get_environment_directory
 from eval_common import env_flag, resolve_seed, resolve_max_actions, write_run_config, TransitionLogger
 from view_utils import save_action_visualization
+from prof import PROF  # [PROF] stage timers / NVTX ranges; no-ops unless PROF_* is set
 
 """
 Action Learner - Learns to predict which actions cause frame changes for efficient exploration.
@@ -277,12 +278,14 @@ class Action(Agent):
     def _frame_to_tensor(self, frame_data: FrameData) -> torch.Tensor:
         """Convert frame data to tensor format for the model."""
         # Convert frame to numpy array with color indices 0-15
+        PROF.tic("onehot_cpu")  # [PROF]
         frame = np.array(frame_data.frame, dtype=np.int64)
         
         # Take the last frame (in case of an animation of frames)
         frame = frame[-1]
         
         if frame.shape != (self.grid_size, self.grid_size):
+            PROF.toc("onehot_cpu")  # [PROF]
             self.logger.warning(f"Unexpected frame shape {frame.shape}; skipping")
             return None
         
@@ -290,7 +293,11 @@ class Action(Agent):
         tensor = torch.zeros(self.num_colours, self.grid_size, self.grid_size, dtype=torch.float32)
         tensor.scatter_(0, torch.from_numpy(frame).unsqueeze(0), 1)
         
-        return tensor.to(self.device)
+        PROF.toc("onehot_cpu")  # [PROF]
+        PROF.tic("copy_screen_h2d")  # [PROF]
+        tensor = tensor.to(self.device)  # [PROF] was: return tensor.to(self.device)
+        PROF.toc("copy_screen_h2d")  # [PROF]
+        return tensor  # [PROF]
 
     def _compute_experience_hash(self, frame: np.array, action_idx: int) -> int:
         """Compute hash for frame+action combination to ensure uniqueness."""
@@ -305,14 +312,19 @@ class Action(Agent):
             return
         
         # Sample batch from experience buffer
+        PROF.tic("sample")  # [PROF]
         batch_indices = np.random.choice(len(self.experience_buffer), self.batch_size, replace=False)
         batch = [self.experience_buffer[i] for i in batch_indices]
+        PROF.toc("sample")  # [PROF]
         
         # Prepare batch data — stack on CPU, transfer to GPU in one shot
+        PROF.tic("batch_build")  # [PROF]
         states = torch.from_numpy(np.stack([exp['state'] for exp in batch])).float().to(self.device)
         action_indices = torch.tensor([exp['action_idx'] for exp in batch], dtype=torch.long, device=self.device)
         rewards = torch.tensor([exp['reward'] for exp in batch], dtype=torch.float32, device=self.device)
+        PROF.toc("batch_build")  # [PROF]
         
+        PROF.tic("train_step")  # [PROF]
         self.optimizer.zero_grad()
         
         # Forward pass - unified action space
@@ -341,6 +353,7 @@ class Action(Agent):
         # Backward pass
         total_loss.backward()
         self.optimizer.step()
+        PROF.toc("train_step")  # [PROF]
         
         if self.log_metrics and self.action_counter % 100 == 0:
             self.writer.add_scalar('Training/total_loss', total_loss.item(), self.action_counter)
@@ -438,13 +451,17 @@ class Action(Agent):
         
         # Raw uint8 color-index view of the current frame (last animation frame),
         # used for cheap change detection and for the transition corpus.
+        PROF.tic("raw_frame")  # [PROF]
         current_frame_raw = np.array(latest_frame.frame, dtype=np.uint8)[-1]
+        PROF.toc("raw_frame")  # [PROF]
         
         # Create experience from previous action if we have previous data
         if self.prev_frame is not None:
             # Frame-changed label, computed once on raw index frames
             # (equivalent to comparing one-hot tensors, but 16x cheaper)
+            PROF.tic("frame_compare")  # [PROF]
             frame_changed = not np.array_equal(self.prev_frame_raw, current_frame_raw)
+            PROF.toc("frame_compare")  # [PROF]
             
             # --- Transition corpus: log EVERY transition, before any dedup ---
             # Stores next_frame explicitly (the buffer only keeps the 0/1 label);
@@ -462,9 +479,12 @@ class Action(Agent):
                 )
             
             # Compute hash for uniqueness check
+            PROF.tic("hash")  # [PROF]
             experience_hash = self._compute_experience_hash(self.prev_frame, self.prev_action_idx)
+            PROF.toc("hash")  # [PROF]
             
             # Only store if unique
+            PROF.tic("store")  # [PROF]
             if experience_hash not in self.experience_hashes:
                 if len(self.experience_buffer) == self.experience_buffer.maxlen:
                     evicted = self.experience_buffer[0]
@@ -481,16 +501,22 @@ class Action(Agent):
                 if self.log_metrics and self.action_counter % 100 == 0:
                     self.writer.add_scalar('Agent/replay_buffer_size', len(self.experience_buffer), self.action_counter)
                     self.writer.add_scalar('Agent/replay_unique_hashes', len(self.experience_hashes), self.action_counter)
+            PROF.toc("store")  # [PROF]
         
         # Get action predictions from action model
         model_t0 = time.time()
         with torch.no_grad():
+            PROF.tic("model_guess")  # [PROF]
             combined_logits = self.action_model(current_frame.unsqueeze(0))
             combined_logits = combined_logits.squeeze(0)  # (5 + 4096,)
+            PROF.toc("model_guess")  # [PROF]
             
             # Sample from combined action space
+            PROF.tic("move_pick")  # [PROF]
             action_idx, coords, coord_idx, all_probs = self._sample_from_combined_output(combined_logits, latest_frame.available_actions)
+            PROF.toc("move_pick")  # [PROF]
             
+            PROF.tic("action_text")  # [PROF]
             if action_idx < 5:
                 # Selected ACTION1-ACTION5
                 selected_action = self.action_list[action_idx]
@@ -501,10 +527,13 @@ class Action(Agent):
                 y, x = coords
                 selected_action.set_data({"x": x, "y": y})
                 selected_action.reasoning = f"ACTION6 at ({x}, {y}) (prob: {all_probs[5 + coord_idx]:.3f})"
+            PROF.toc("action_text")  # [PROF]
                 
         
         # Store current frame and action for next experience creation
+        PROF.tic("copy_out")  # [PROF]
         self.prev_frame = current_frame.cpu().numpy().astype(bool)
+        PROF.toc("copy_out")  # [PROF]
         self.prev_frame_raw = current_frame_raw
         # Store unified action index: 0-4 for ACTION1-5, 5+ for coordinates
         if action_idx < 5:

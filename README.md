@@ -48,8 +48,8 @@ access is much faster there and OneDrive can't corrupt `.git`.
    `ARC_API_KEY=...` in a `.env` file at the repo root (free at
    [three.arcprize.org](https://three.arcprize.org)). Without one the toolkit
    uses an anonymous key.
-4. Run the baseline: `make smoke`. It plays ls20 for 2,000 moves with a fixed
-   seed and logging off, offline, and prints moves per second.
+4. Run the baseline: `make smoke`. It plays ls20 for 5,000 moves with a fixed
+   seed and logging off, offline, and prints the steady moves per second.
 
 The CUDA toolkit (`nvcc`) is only needed from Section 2 on. In WSL2, install
 `cuda-toolkit-12-8` from NVIDIA's WSL-Ubuntu repository and never a Linux
@@ -72,9 +72,17 @@ Colab numbers are for development only; reported numbers come from the 5090.
 | `make env` | Record GPU, driver, CUDA, PyTorch and package versions in `results/env.json` |
 | `make games` | Download the games in `games.txt` into `environment_files/` (once) |
 | `make game-versions` | List the cached game versions |
-| `make smoke` | Baseline agent, one game, offline, logging off; prints moves per second |
+| `make smoke` | Baseline agent, one game, offline, logging off; prints the steady moves per second |
 | `make random-floor` | The same loop with a no-model random agent: the game engine's own speed |
-| `make test` | Plumbing checks; no game files needed |
+| `make test` | Plumbing checks on a fake game; no game files needed |
+| `make baseline` | All of Section 1 in one go (about 30 min on the 5090), then `make report` |
+| `make bench` | 5 fresh 20,000-move runs: steady speed and start-up time, median and range |
+| `make bench-stages` | One profiled run: where each move's time goes, stage by stage |
+| `make micro` | Microbenchmarks for the metric rows (copies, one-hot, sampling, hashing...) |
+| `make reference` | Save the correctness-check references in `tests/reference/` |
+| `make det-check` | Do two fixed-seed runs match in deterministic mode? |
+| `make report` | Write `docs/results/baseline-v0.md` and its chart from the newest results |
+| `make nsys` | Nsight Systems timeline of 2,000 steady moves (needs `nsys`) |
 
 `smoke` and `random-floor` take `GAME=`, `SEED=` and `CAP=`, e.g.
 `make smoke GAME=ft09 CAP=10000`.
@@ -85,6 +93,33 @@ From plan Section 1.2: one game (ls20, which never levels up, so the model and
 buffer are never reset mid-run), one seed, a fixed move count, logging and
 pictures off (`EVAL_LOG_METRICS=0 EVAL_LOG_TRANSITIONS=0 EVAL_SAVE_VIS=0`) and
 games loaded offline. `make smoke` sets all of these.
+
+## Measuring (plan Section 1)
+
+Speed has two parts. The first 2,000 moves of every run are start-up: about
+34 s go to `torch.compile` and cuDNN setup before the loop runs at full speed.
+Every tool reports the **steady speed** (moves per second after move 2,000)
+and the **one-time start-up cost** separately, so a change that affects
+start-up can't hide inside a speed number.
+
+| Switch | What it does |
+|---|---|
+| `PROF_STAGES=1` | Time every stage of a move. Syncs the GPU at each stage boundary, so it is slightly slower: use it for the breakdown, not for speed |
+| `PROF_NVTX=1` | Mark the stages for Nsight Systems and capture 2,000 steady moves |
+| `PROF_WARMUP=N` | Moves counted as start-up (default 2000) |
+
+The stage markers in the code are the lines tagged `# [PROF]`; with the
+switches off they do nothing.
+
+`make bench`, `make micro` and `make bench-stages` label their output
+`baseline` when no `OPT_*` switch is on, and after the switches otherwise
+(e.g. `OPT_GPU_EXPAND=1 make bench` is labelled `gpu_expand`). Outputs go to
+`results/bench/`; `make report` turns the newest `baseline` ones into
+`docs/results/baseline-v0.md`, which is committed.
+
+For the timeline: install Nsight Systems inside WSL2 (it comes with the CUDA
+toolkit), run `make nsys`, then open `results/nsys/ls20-baseline-v0.nsys-rep`
+in the Nsight Systems app on Windows.
 
 ## Branches and switches
 
@@ -105,8 +140,10 @@ run_local.py              game loop against the in-process arc-agi engine
 random_agent.py           no-model agent: times the game loop alone
 eval_common.py, utils.py  seeding, move cap, logging switches, output folders
 ARC-AGI-3-Agents/         vendored harness types (MIT)
+prof.py, bench_summary.py stage timers; start-up vs steady speed (Section 1)
+bench/                    benchmarks, reference capture, report (Section 1)
 tools/                    game download, environment report
-tests/                    pytest checks
+tests/                    pytest checks; tests/reference/ holds the saved references
 notebooks/                Colab setup
 docs/                     plan snapshot, contribution log, kept results
 games.txt                 the games this project uses

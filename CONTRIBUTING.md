@@ -46,6 +46,8 @@ Before opening a pull request, bring in what others merged:
   original Python path, so a teammate without a working build can still run
   the agent.
 - Add every new switch to the table below in the same pull request.
+- `PROF_*` switches are measurement tools, not optimizations: they never go in
+  this table (see README "Measuring").
 
 | Switch | Plan section | What it turns on |
 |---|---|---|
@@ -60,7 +62,8 @@ Copy this checklist into the pull request description:
 - [ ] With the switch off, `make smoke` behaves as before
 - [ ] Correctness check passed (say which: unit check against saved reference
       outputs / deterministic first 2,000 moves / statistical check), output pasted
-- [ ] Before/after numbers from the 5090: same command, 5 repeats, median and spread
+- [ ] Before/after numbers from the 5090: `make bench` and `make micro` with the
+      switch off and on (5 repeats each; paste both summaries)
 - [ ] `make test` passes
 - [ ] docs/contributions.md updated
 ```

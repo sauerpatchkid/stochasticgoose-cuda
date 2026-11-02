@@ -8,3 +8,4 @@ same pull request as the work.
 | Date | Who | Plan section | What (built / measured / wrote) | Branch or PR |
 |---|---|---|---|---|
 | 2026-11-02 | Matt | Setup | Repo, frozen baseline from capstone `f7c611b`, pinned environment, Colab notebook | `main` |
+| 2026-11-02 | Matt | 1. Measure the baseline | Stage timers, end-to-end and micro benchmarks, reference capture, deterministic check, report | `infra/s1-timers` |

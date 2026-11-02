@@ -3,28 +3,12 @@
 These measure nothing. They catch a broken import, a missing package or a bad
 path before anyone spends a GPU run on it, and they need no game files.
 """
-import os
-import sys
-import tempfile
-from pathlib import Path
+import numpy as np
+import torch
 
-# Keep test output out of results/ and the logging switches off. These must be
-# set before the baseline is imported: utils.py reads EVAL_RESULTS_DIR on import.
-os.environ["EVAL_RESULTS_DIR"] = tempfile.mkdtemp(prefix="sg_test_")
-os.environ["EVAL_SEED"] = "0"
-os.environ["EVAL_LOG_METRICS"] = "0"
-os.environ["EVAL_LOG_TRANSITIONS"] = "0"
-os.environ["EVAL_SAVE_VIS"] = "0"
-
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
-
-import numpy as np  # noqa: E402
-import torch  # noqa: E402
-
-import run_local  # noqa: E402,F401  installs the minimal `agents` package
-from action import Action, ActionModel  # noqa: E402
-from agents.structs import GameAction, GameState  # noqa: E402
+import run_local  # noqa: F401  installs the minimal `agents` package
+from action import Action, ActionModel
+from agents.structs import GameAction, GameState
 
 
 def test_model_output_shape():

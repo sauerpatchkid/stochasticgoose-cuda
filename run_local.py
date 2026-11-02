@@ -81,6 +81,8 @@ from arcengine import GameAction as EAction        # engine action enum
 from agents.structs import GameAction as HAction   # harness enums (what the agent
 from agents.structs import GameState as HState      # expects to see)
 from eval_common import resolve_seed, resolve_max_actions
+from prof import PROF                  # [PROF] stage timers / NVTX; no-ops unless PROF_* set
+import bench_summary                   # [PROF] start-up vs steady speed, SUMMARY line
 
 GRID = 64
 
@@ -211,6 +213,7 @@ def main():
     frame = ShimFrame(obs, getattr(env, "action_space", None))
 
     t0 = time.time()
+    clock = bench_summary.RunClock()   # [PROF]
     consecutive_resets = 0
     while agent.action_counter < cap:
         if agent.is_done([frame], frame):
@@ -218,7 +221,9 @@ def main():
                   f"(state={frame.state.name})")
             break
 
+        PROF.nvtx_push("move")         # [PROF]
         action = agent.choose_action([frame], frame)
+        PROF.tic("game_step")          # [PROF]
         eng_action, data, is_reset = to_engine_action(
             action, getattr(agent, "prev_action_idx", None))
 
@@ -233,7 +238,11 @@ def main():
             consecutive_resets = 0
 
         frame = ShimFrame(obs, getattr(env, "action_space", None))
+        PROF.toc("game_step")          # [PROF]
         agent.action_counter += 1
+        PROF.nvtx_pop()                # [PROF]
+        PROF.move_done()               # [PROF]
+        clock.tick(agent.action_counter)  # [PROF]
 
         if agent.action_counter % 1000 == 0:
             aps = agent.action_counter / (time.time() - t0)
@@ -258,6 +267,8 @@ def main():
         print(f"[run_local] (scorecard unavailable: {e})")
     print(f"[run_local] transitions: "
           f"{os.path.join(getattr(agent, 'log_dir', '.'), 'transitions')}")
+    bench_summary.report(clock, agent, game=args.game, agent_kind=args.agent,  # [PROF]
+                         seed=seed, cap=cap)                                   # [PROF]
 
 
 if __name__ == "__main__":

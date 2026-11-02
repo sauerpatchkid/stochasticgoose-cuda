@@ -7,12 +7,14 @@
 
 GAME ?= ls20
 SEED ?= 0
-CAP  ?= 2000
+CAP  ?= 5000
+NAME ?= baseline-v0
 
 RUN_ENV = PYTHONHASHSEED=0 EVAL_SEED=$(SEED) EVAL_MAX_ACTIONS=$(CAP) \
           EVAL_LOG_METRICS=0 EVAL_LOG_TRANSITIONS=0 EVAL_SAVE_VIS=0
 
-.PHONY: setup env games game-versions smoke random-floor test clean
+.PHONY: setup env games game-versions smoke random-floor test clean \
+        bench bench-stages micro reference det-check report baseline nsys
 
 setup:          # create .venv with the pinned versions (Python 3.12)
 	uv sync --frozen
@@ -26,7 +28,7 @@ games:          # one-time download of the games in games.txt into environment_f
 game-versions:  # list the game versions cached in environment_files/
 	uv run --frozen python tools/fetch_games.py --list
 
-smoke:          # baseline agent on one game, offline; prints moves per second
+smoke:          # baseline agent on one game, offline; prints steady moves per second
 	$(RUN_ENV) uv run --frozen python run_local.py --game=$(GAME) --offline
 
 random-floor:   # same loop with the no-model random agent: the game engine's own speed
@@ -37,3 +39,35 @@ test:           # plumbing checks (CPU or GPU)
 
 clean:          # delete run outputs (keeps results/env.json)
 	rm -rf results/runs
+
+# --- Section 1: measure the baseline (see README "Measuring") ----------------
+# Every timed number comes from the RTX 5090; each output records its GPU.
+
+bench:          # 5 fresh 20,000-move runs of the fixed test: steady speed, start-up (~15 min)
+	uv run --frozen python bench/e2e.py
+
+bench-stages:   # one profiled 20,000-move run: where each move's time goes (~4 min)
+	uv run --frozen python bench/e2e.py --repeats 1 --stages
+
+micro:          # microbenchmarks for the metric rows (~2 min)
+	uv run --frozen python bench/micro.py
+
+reference:      # save the correctness-check references in tests/reference/ (~2 min)
+	uv run --frozen python bench/reference.py capture
+
+det-check:      # do two fixed-seed runs match in deterministic mode? (~3 min)
+	uv run --frozen python bench/reference.py det
+
+report:         # fill docs/results/$(NAME).md and its chart from the newest results
+	uv run --frozen python bench/report.py --name $(NAME)
+
+baseline: env bench bench-stages micro reference report det-check  # all of Section 1 (~30 min)
+
+nsys: CAP = 4100
+nsys:           # Nsight Systems timeline of 2,000 steady moves in results/nsys/ (needs nsys)
+	mkdir -p results/nsys
+	PROF_NVTX=1 PROF_WARMUP=2000 PROF_CAPTURE=2000 $(RUN_ENV) nsys profile \
+	  --trace=cuda,nvtx,osrt --cuda-graph-trace=node \
+	  --capture-range=cudaProfilerApi --capture-range-end=stop \
+	  --force-overwrite=true -o results/nsys/$(GAME)-$(NAME) \
+	  .venv/bin/python run_local.py --game=$(GAME) --offline
