@@ -1,0 +1,37 @@
+[project]
+name = "stochasticgoose-cuda"
+version = "0.1.0"
+description = "CMPE 214: speeding up the StochasticGoose ARC-AGI-3 agent with custom CUDA kernels"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+# Pinned to the exact versions in the capstone environment the proposal was
+# measured with (sauerpatchkid/ARC3-solution @ f7c611b). Do not bump these
+# without re-measuring the baseline: a different torch or engine changes the
+# "before" numbers every speedup is compared against.
+dependencies = [
+    "arc-agi==0.9.9",
+    "arcengine==0.9.3",
+    "matplotlib==3.11.1",
+    "numpy==2.3.2",
+    "pillow",
+    "pydantic==2.11.7",
+    "tensorboard==2.21.0",
+    "torch==2.8.0",
+    "xxhash==3.5.0",
+]
+
+[dependency-groups]
+# ninja builds our CUDA extensions (torch.utils.cpp_extension); pytest runs tests/.
+dev = [
+    "ninja",
+    "pytest",
+]
+
+[tool.uv]
+# This is a runnable project, not an installable package.
+package = false
+# Everyone runs Linux: WSL2/Ubuntu or Colab.
+environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

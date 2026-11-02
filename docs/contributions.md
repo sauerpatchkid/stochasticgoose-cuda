@@ -1,0 +1,10 @@
+# Contribution log
+
+Prof. Wang checks each member's contribution twice: an individual-contribution
+section in the final report and a presentation evaluation in class (plan
+Section 10.4). Add a row whenever you build, measure or write something, in the
+same pull request as the work.
+
+| Date | Who | Plan section | What (built / measured / wrote) | Branch or PR |
+|---|---|---|---|---|
+| 2026-11-02 | Matt | Setup | Repo, frozen baseline from capstone `f7c611b`, pinned environment, Colab notebook | `main` |

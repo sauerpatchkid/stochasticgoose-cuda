@@ -1,0 +1,33 @@
+# Python / uv
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Run outputs. Numbers worth keeping go in docs/results/ (committed) instead.
+results/
+runs/
+recordings/
+
+# Game files from `make games` (re-download any time)
+environment_files/
+
+# Secrets: never commit API keys or GitHub tokens
+.env
+
+# Profiler reports are large: attach them to a PR or share them another way
+*.nsys-rep
+*.ncu-rep
+*.qdrep
+*.qdstrm
+*.sqlite
+
+# Build outputs
+build/
+*.so
+*.o
+
+# Editors and notebooks
+.ipynb_checkpoints/
+.vscode/
+.idea/

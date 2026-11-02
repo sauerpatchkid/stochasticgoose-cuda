@@ -1,0 +1,15 @@
+# Games this project uses, one per line. `make games` downloads them once.
+# To pin a version, write it as <game>-<version> (see `make game-versions`).
+#
+# ls20  the timing game: it never levels up, so the model and buffer are never
+#       reset in the middle of a timed run (plan Section 1.2)
+# ft09  the click game for the second speed check (plan Section 9.2)
+# ar25, cd82, lp85, dc22 complete the capstone's frozen `standard` suite
+#       (ft09 ar25 cd82 lp85 ls20 dc22) and `quick` suite (ft09 ls20 cd82),
+#       used for the learning check (plan Section 9.3)
+ls20
+ft09
+ar25
+cd82
+lp85
+dc22

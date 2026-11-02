@@ -1,0 +1,115 @@
+# StochasticGoose CUDA (CMPE 214)
+
+Course project for CMPE 214 (GPU Architecture & Programming), SJSU, Fall 2026.
+
+We make the StochasticGoose ARC-AGI-3 agent faster without changing what it
+learns, by rewriting only its data-handling hot spots as our own CUDA kernels.
+Every reported number comes from one RTX 5090. Code can be written and tested
+on any NVIDIA GPU, including Colab.
+
+- **Plan:** [docs/plan.md](docs/plan.md) (snapshot of the living plan doc)
+- **How we work:** [CONTRIBUTING.md](CONTRIBUTING.md) (branches, switches, pull requests)
+- **Who did what:** [docs/contributions.md](docs/contributions.md)
+
+## Where the code comes from
+
+- **StochasticGoose** is by Dries Smit at Tufa Labs, first place in the
+  ARC-AGI-3 Preview Agent Competition:
+  [DriesSmit/ARC3-solution](https://github.com/DriesSmit/ARC3-solution).
+  That repository has no license file; we use it here for coursework, with credit.
+- **The baseline** is that agent as instrumented in Matt's capstone repo
+  (`sauerpatchkid/ARC3-solution` at commit `f7c611b`): reproducible seeding,
+  xxhash duplicate checks, `torch.compile` with CUDA graphs, an in-process game
+  runner and logging switches. These files are copied from that commit
+  unchanged: `custom_agents/action.py`, `custom_agents/view_utils.py`,
+  `utils.py`, `eval_common.py`, `run_local.py`, `random_agent.py`. Some of their
+  comments mention capstone tools that aren't in this repo; they're left as-is
+  so the baseline stays byte-for-byte identical.
+- **`ARC-AGI-3-Agents/agents/structs.py`** comes from
+  [arcprize/ARC-AGI-3-Agents](https://github.com/arcprize/ARC-AGI-3-Agents)
+  (MIT); see [that folder's README](ARC-AGI-3-Agents/README.md).
+- The tag **`baseline-v0`** marks the frozen starting point. It never moves.
+
+## Setup: WSL2 or Linux with an NVIDIA GPU
+
+Clone into your Linux home folder (`~`), not under `/mnt/c` or OneDrive: file
+access is much faster there and OneDrive can't corrupt `.git`.
+
+1. Install uv if you don't have it: `curl -LsSf https://astral.sh/uv/install.sh | sh`
+2. Clone and install the pinned environment:
+   ```bash
+   cd ~
+   git clone https://github.com/sauerpatchkid/stochasticgoose-cuda.git
+   cd stochasticgoose-cuda
+   make setup     # Python 3.12 environment in .venv, exact pinned versions
+   make env       # prints GPU, driver, CUDA and PyTorch versions; warns on mismatches
+   ```
+3. Download the games once: `make games`. An ARC API key is optional: put
+   `ARC_API_KEY=...` in a `.env` file at the repo root (free at
+   [three.arcprize.org](https://three.arcprize.org)). Without one the toolkit
+   uses an anonymous key.
+4. Run the baseline: `make smoke`. It plays ls20 for 2,000 moves with a fixed
+   seed and logging off, offline, and prints moves per second.
+
+The CUDA toolkit (`nvcc`) is only needed from Section 2 on. In WSL2, install
+`cuda-toolkit-12-8` from NVIDIA's WSL-Ubuntu repository and never a Linux
+display driver: the Windows driver already serves WSL2. The toolkit must match
+PyTorch's CUDA version (12.8 here); `make env` warns if it doesn't.
+
+## Setup: Google Colab
+
+Open [notebooks/colab_setup.ipynb](notebooks/colab_setup.ipynb) in Colab and
+choose a GPU runtime. Cloning this private repo needs a GitHub personal access
+token, saved in Colab's Secrets panel as `GH_TOKEN`. The notebook installs the
+same pinned environment, runs the baseline and shows how to push a branch.
+Colab numbers are for development only; reported numbers come from the 5090.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `make setup` | Create `.venv` with the pinned versions |
+| `make env` | Record GPU, driver, CUDA, PyTorch and package versions in `results/env.json` |
+| `make games` | Download the games in `games.txt` into `environment_files/` (once) |
+| `make game-versions` | List the cached game versions |
+| `make smoke` | Baseline agent, one game, offline, logging off; prints moves per second |
+| `make random-floor` | The same loop with a no-model random agent: the game engine's own speed |
+| `make test` | Plumbing checks; no game files needed |
+
+`smoke` and `random-floor` take `GAME=`, `SEED=` and `CAP=`, e.g.
+`make smoke GAME=ft09 CAP=10000`.
+
+## Test conditions for every timed run
+
+From plan Section 1.2: one game (ls20, which never levels up, so the model and
+buffer are never reset mid-run), one seed, a fixed move count, logging and
+pictures off (`EVAL_LOG_METRICS=0 EVAL_LOG_TRANSITIONS=0 EVAL_SAVE_VIS=0`) and
+games loaded offline. `make smoke` sets all of these.
+
+## Branches and switches
+
+- `main` always runs, and with every `OPT_*` switch off it behaves exactly like `baseline-v0`.
+- One branch per attempt, named after its plan section, e.g. `opt/s5-gpu-pick`.
+- Each optimization gets one `OPT_*` environment switch, off by default, with a
+  fallback to the original Python path.
+- A branch merges into `main` through a pull request once its correctness check
+  passes, with before/after numbers from the 5090.
+
+Details and the full branch list are in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Layout
+
+```
+custom_agents/action.py   the StochasticGoose agent (baseline)
+run_local.py              game loop against the in-process arc-agi engine
+random_agent.py           no-model agent: times the game loop alone
+eval_common.py, utils.py  seeding, move cap, logging switches, output folders
+ARC-AGI-3-Agents/         vendored harness types (MIT)
+tools/                    game download, environment report
+tests/                    pytest checks
+notebooks/                Colab setup
+docs/                     plan snapshot, contribution log, kept results
+games.txt                 the games this project uses
+```
+
+Run outputs go to `results/`, which git ignores.
