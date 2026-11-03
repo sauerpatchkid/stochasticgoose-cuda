@@ -1,5 +1,7 @@
 # Games this project uses, one per line. `make games` downloads them once.
-# To pin a version, write it as <game>-<version> (see `make game-versions`).
+# Pinned to the versions the baseline was measured with (Matt's capstone game
+# cache, Oct 2026; see tests/reference/baseline_v0.json), so everyone plays the
+# same games. `make game-versions` lists what you have cached.
 #
 # ls20  the timing game: it never levels up, so the model and buffer are never
 #       reset in the middle of a timed run (plan Section 1.2)
@@ -7,9 +9,9 @@
 # ar25, cd82, lp85, dc22 complete the capstone's frozen `standard` suite
 #       (ft09 ar25 cd82 lp85 ls20 dc22) and `quick` suite (ft09 ls20 cd82),
 #       used for the learning check (plan Section 9.3)
-ls20
-ft09
-ar25
-cd82
-lp85
-dc22
+ls20-9607627b
+ft09-0d8bbf25
+ar25-0c556536
+cd82-fb555c5d
+lp85-305b61c3
+dc22-fdcac232

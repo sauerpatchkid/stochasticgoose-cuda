@@ -8,7 +8,8 @@
 GAME ?= ls20
 SEED ?= 0
 CAP  ?= 5000
-NAME ?= baseline-v0
+# REPORT, not NAME: WSL sets NAME to the computer's hostname, which would win.
+REPORT ?= baseline-v0
 
 RUN_ENV = PYTHONHASHSEED=0 EVAL_SEED=$(SEED) EVAL_MAX_ACTIONS=$(CAP) \
           EVAL_LOG_METRICS=0 EVAL_LOG_TRANSITIONS=0 EVAL_SAVE_VIS=0
@@ -58,8 +59,8 @@ reference:      # save the correctness-check references in tests/reference/ (~2 
 det-check:      # do two fixed-seed runs match in deterministic mode? (~3 min)
 	uv run --frozen python bench/reference.py det
 
-report:         # fill docs/results/$(NAME).md and its chart from the newest results
-	uv run --frozen python bench/report.py --name $(NAME)
+report:         # fill docs/results/$(REPORT).md and its chart from the newest results
+	uv run --frozen python bench/report.py --name $(REPORT)
 
 baseline: env bench bench-stages micro reference report det-check  # all of Section 1 (~30 min)
 
@@ -69,5 +70,5 @@ nsys:           # Nsight Systems timeline of 2,000 steady moves in results/nsys/
 	PROF_NVTX=1 PROF_WARMUP=2000 PROF_CAPTURE=2000 $(RUN_ENV) nsys profile \
 	  --trace=cuda,nvtx,osrt --cuda-graph-trace=node \
 	  --capture-range=cudaProfilerApi --capture-range-end=stop \
-	  --force-overwrite=true -o results/nsys/$(GAME)-$(NAME) \
+	  --force-overwrite=true -o results/nsys/$(GAME)-$(REPORT) \
 	  .venv/bin/python run_local.py --game=$(GAME) --offline

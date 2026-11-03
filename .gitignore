@@ -4,13 +4,14 @@ __pycache__/
 *.pyc
 .pytest_cache/
 
-# Run outputs. Numbers worth keeping go in docs/results/ (committed) instead.
-results/
-runs/
-recordings/
+# Run outputs (repo root only: docs/results/ IS committed). Numbers worth
+# keeping go in docs/results/ instead.
+/results/
+/runs/
+/recordings/
 
 # Game files from `make games` (re-download any time)
-environment_files/
+/environment_files/
 
 # Secrets: never commit API keys or GitHub tokens
 .env
@@ -23,7 +24,7 @@ environment_files/
 *.sqlite
 
 # Build outputs
-build/
+/build/
 *.so
 *.o
 

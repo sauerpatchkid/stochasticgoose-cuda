@@ -96,11 +96,12 @@ games loaded offline. `make smoke` sets all of these.
 
 ## Measuring (plan Section 1)
 
-Speed has two parts. The first 2,000 moves of every run are start-up: about
-34 s go to `torch.compile` and cuDNN setup before the loop runs at full speed.
-Every tool reports the **steady speed** (moves per second after move 2,000)
-and the **one-time start-up cost** separately, so a change that affects
-start-up can't hide inside a speed number.
+Speed has two parts. The first moves of every run are slower while
+`torch.compile` and cuDNN set up: about 3 s extra on the 5090 once their caches
+are warm, and over 30 s on the very first run after an install, while the
+caches fill. Every tool reports the **steady speed** (moves per second after
+move 2,000) and the **one-time start-up cost** separately, so a change that
+affects start-up can't hide inside a speed number.
 
 | Switch | What it does |
 |---|---|
