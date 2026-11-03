@@ -1,0 +1,198 @@
+{
+  "created": "2026-11-03T01:11:43+00:00",
+  "git_commit": "0b59535",
+  "git_dirty": false,
+  "gpu": "NVIDIA GeForce RTX 5090",
+  "torch": "2.8.0+cu128",
+  "games": [
+    "ls20",
+    "ft09"
+  ],
+  "game_versions": {
+    "tu93": "tu93-0768757b",
+    "g50t": "g50t-5849a774",
+    "lp85": "lp85-305b61c3",
+    "tr87": "tr87-cd924810",
+    "re86": "re86-8af5384d",
+    "ka59": "ka59-38d34dbb",
+    "cd82": "cd82-fb555c5d",
+    "sp80": "sp80-589a99af",
+    "bp35": "bp35-0a0ad940",
+    "ls20": "ls20-9607627b",
+    "sb26": "sb26-7fbdac44",
+    "vc33": "vc33-5430563c",
+    "m0r0": "m0r0-492f87ba",
+    "ar25": "ar25-0c556536",
+    "sc25": "sc25-635fd71a",
+    "sk48": "sk48-d8078629",
+    "wa30": "wa30-ee6fef47",
+    "r11l": "r11l-495a7899",
+    "tn36": "tn36-ef4dde99",
+    "dc22": "dc22-fdcac232",
+    "lf52": "lf52-271a04aa",
+    "cn04": "cn04-2fe56bfb",
+    "su15": "su15-1944f8ab",
+    "s5i5": "s5i5-18d95033",
+    "ft09": "ft09-0d8bbf25"
+  },
+  "moves_per_game": 500,
+  "eval_seed": "0",
+  "arrays": {
+    "screens": [
+      [
+        1000,
+        64,
+        64
+      ],
+      "uint8"
+    ],
+    "screen_game": [
+      [
+        1000
+      ],
+      "int8"
+    ],
+    "moves": [
+      [
+        1000
+      ],
+      "int64"
+    ],
+    "onehot_index": [
+      [
+        64
+      ],
+      "int64"
+    ],
+    "onehot": [
+      [
+        64,
+        16,
+        64,
+        64
+      ],
+      "uint8"
+    ],
+    "pair_index": [
+      [
+        998,
+        2
+      ],
+      "int64"
+    ],
+    "pair_changed": [
+      [
+        998
+      ],
+      "bool"
+    ],
+    "hash_index": [
+      [
+        996
+      ],
+      "int64"
+    ],
+    "hash_value": [
+      [
+        996
+      ],
+      "uint64"
+    ],
+    "buffer_screens": [
+      [
+        495,
+        64,
+        64
+      ],
+      "uint8"
+    ],
+    "buffer_moves": [
+      [
+        495
+      ],
+      "int64"
+    ],
+    "buffer_labels": [
+      [
+        495
+      ],
+      "float32"
+    ],
+    "buffer_hashes": [
+      [
+        495
+      ],
+      "uint64"
+    ],
+    "batch_index": [
+      [
+        10,
+        64
+      ],
+      "int64"
+    ],
+    "batch_onehot": [
+      [
+        64,
+        16,
+        64,
+        64
+      ],
+      "uint8"
+    ],
+    "score_index": [
+      [
+        64
+      ],
+      "int64"
+    ],
+    "score_logits": [
+      [
+        64,
+        4101
+      ],
+      "float32"
+    ],
+    "score_mask": [
+      [
+        64,
+        6
+      ],
+      "bool"
+    ],
+    "score_p": [
+      [
+        64,
+        4101
+      ],
+      "float32"
+    ],
+    "edge_name": [
+      [
+        4
+      ],
+      "<U15"
+    ],
+    "edge_logits": [
+      [
+        4,
+        4101
+      ],
+      "float32"
+    ],
+    "edge_mask": [
+      [
+        4,
+        6
+      ],
+      "bool"
+    ],
+    "edge_p": [
+      [
+        4,
+        4101
+      ],
+      "float32"
+    ]
+  }
+}
