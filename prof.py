@@ -4,9 +4,10 @@ Switches (environment variables):
   PROF_STAGES=1   Time each stage of the agent's loop. Every stage boundary
                   calls torch.cuda.synchronize(), so each stage's time includes
                   its own GPU work and the stages add up to the whole move.
-                  That also removes the little CPU/GPU overlap the baseline
-                  has, so profiled runs are slightly slower: take end-to-end
-                  speed from unprofiled runs (bench/e2e.py).
+                  A boundary costs a few microseconds by itself (more on WSL2),
+                  so that cost is measured once when the window opens and
+                  subtracted: the breakdown approximates an unprofiled move.
+                  Take end-to-end speed from unprofiled runs (bench/e2e.py).
   PROF_NVTX=1     Mark the same stages, plus each whole move, as NVTX ranges
                   for Nsight Systems, and call cudaProfilerStart/Stop around a
                   steady window so `nsys --capture-range=cudaProfilerApi`
@@ -42,7 +43,10 @@ class StageTimer:
         self.sync = timing and self.cuda
         self.moves = 0
         self.totals, self.counts, self._t0 = {}, {}, {}
-        self.window_t0 = time.perf_counter() if (timing and warmup == 0) else None
+        self.overhead_s = 0.0
+        self.window_t0 = self.window_t1 = None
+        if timing and warmup == 0:
+            self._open_window()
 
     def tic(self, name):
         """Start stage `name`. Stages must not overlap: toc one before the next tic."""
@@ -78,15 +82,38 @@ class StageTimer:
         if self.nvtx:
             torch.cuda.nvtx.range_pop()
 
+    def _boundary_cost(self, n=200):
+        """Median time an empty stage records: one GPU sync plus the timer reads."""
+        samples = []
+        for _ in range(n):
+            if self.sync:
+                torch.cuda.synchronize()
+            t0 = time.perf_counter()
+            if self.sync:
+                torch.cuda.synchronize()
+            samples.append(time.perf_counter() - t0)
+        return sorted(samples)[n // 2]
+
+    def _open_window(self):
+        self.overhead_s = self._boundary_cost()
+        if self.sync:
+            torch.cuda.synchronize()
+        self.window_t0 = time.perf_counter()
+
+    def end_window(self):
+        """Close the stats window (call right after the game loop)."""
+        if self.timing and self.window_t0 is not None and self.window_t1 is None:
+            if self.sync:
+                torch.cuda.synchronize()
+            self.window_t1 = time.perf_counter()
+
     def move_done(self):
         """Call once per move, after the move's last stage."""
         if not self.active:
             return
         self.moves += 1
         if self.moves == self.warmup and self.timing:
-            if self.sync:
-                torch.cuda.synchronize()
-            self.window_t0 = time.perf_counter()
+            self._open_window()
         if self.nvtx and self.cuda:
             if self.moves == self.warmup:
                 torch.cuda.profiler.start()
@@ -94,29 +121,42 @@ class StageTimer:
                 torch.cuda.profiler.stop()
 
     def summary(self):
-        """Per-stage stats over the steady window as a dict ({} if timing is off)."""
+        """Per-stage stats over the steady window as a dict ({} if timing is off).
+
+        Each stage call recorded one boundary cost inside its own time (the sync
+        in toc) and one in "other" (the sync in tic). Both are subtracted:
+        `ms_per_move` and `share` are net of profiling, `*_raw` are as measured.
+        """
         if not self.timing or self.window_t0 is None:
             return {}
-        if self.sync:
-            torch.cuda.synchronize()
-        window_s = time.perf_counter() - self.window_t0
+        self.end_window()
+        window_s = self.window_t1 - self.window_t0
         moves = max(self.moves - self.warmup, 1)
+        calls = sum(self.counts.values())
+        net_window_s = max(window_s - 2 * self.overhead_s * calls, 1e-9)
         stages = {}
         for name, total in sorted(self.totals.items(), key=lambda kv: -kv[1]):
+            net = max(total - self.overhead_s * self.counts[name], 0.0)
             stages[name] = {
                 "calls": self.counts[name],
-                "ms_per_move": 1000.0 * total / moves,
-                "us_per_call": 1e6 * total / self.counts[name],
-                "share": total / window_s,
+                "ms_per_move": 1000.0 * net / moves,
+                "ms_per_move_raw": 1000.0 * total / moves,
+                "us_per_call": 1e6 * net / self.counts[name],
+                "share": net / net_window_s,
             }
-        other_s = window_s - sum(self.totals.values())
+        other_raw = window_s - sum(self.totals.values())
+        other = max(other_raw - self.overhead_s * calls, 0.0)
         return {
             "window_moves": moves,
             "window_s": window_s,
             "moves_per_s": moves / window_s,
+            "boundary_us": 1e6 * self.overhead_s,
+            "profiling_ms_per_move": 1000.0 * 2 * self.overhead_s * calls / moves,
+            "net_moves_per_s": moves / net_window_s,
             "stages": stages,
-            "other_ms_per_move": 1000.0 * other_s / moves,
-            "other_share": other_s / window_s,
+            "other_ms_per_move": 1000.0 * other / moves,
+            "other_ms_per_move_raw": 1000.0 * other_raw / moves,
+            "other_share": other / net_window_s,
         }
 
 

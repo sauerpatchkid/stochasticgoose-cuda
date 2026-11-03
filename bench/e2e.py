@@ -32,7 +32,7 @@ FIXED = {"PYTHONHASHSEED": "0", "EVAL_LOG_METRICS": "0",
 # The command each repeat runs (tests swap in a fake game engine here).
 RUNNER = [sys.executable, "run_local.py"]
 COLUMNS = ["label", "repeat", "game", "seed", "moves", "warmup_moves", "steady_moves_per_s", "one_time_s",
-           "startup_s", "total_s", "moves_per_s", "profiled", "gpu", "torch",
+           "startup_s", "total_s", "moves_per_s", "clock_drift_pct", "profiled", "gpu", "torch",
            "git_commit", "git_dirty", "switches"]
 
 
@@ -101,6 +101,7 @@ def main():
                 "steady_moves_per_s": s["steady_moves_per_s"],
                 "one_time_s": s["one_time_s"], "startup_s": s["startup_s"],
                 "total_s": s["total_s"], "moves_per_s": s["moves_per_s"],
+                "clock_drift_pct": s["clock_drift_pct"],
                 "profiled": args.stages, "gpu": s["gpu"], "torch": s["torch"],
                 "git_commit": s["git_commit"], "git_dirty": s["git_dirty"],
                 "switches": json.dumps(s["switches"], sort_keys=True),

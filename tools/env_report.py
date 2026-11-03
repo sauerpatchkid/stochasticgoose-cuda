@@ -8,6 +8,7 @@ results table can say exactly what produced it.
     uv run python tools/env_report.py
 """
 import json
+import os
 import platform
 import re
 import shutil
@@ -48,7 +49,17 @@ def has_kernels_for(arch_list, major, minor):
 def main():
     import torch
 
+    cpu = None
+    try:
+        for line in Path("/proc/cpuinfo").read_text().splitlines():
+            if line.startswith("model name"):
+                cpu = line.split(":", 1)[1].strip()
+                break
+    except OSError:
+        pass
     info = {
+        "cpu": cpu,
+        "cpu_threads": os.cpu_count(),
         "python": platform.python_version(),
         "platform": platform.platform(),
         "wsl": "microsoft" in platform.release().lower(),

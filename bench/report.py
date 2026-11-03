@@ -76,6 +76,8 @@ def load_e2e(path):
         "total": statistics.median(float(r["total_s"]) for r in rows),
         "dirty": any(r["git_dirty"] == "True" for r in rows),
         "warmup": int(rows[0].get("warmup_moves") or 2000),
+        "drift": statistics.median(float(r["clock_drift_pct"]) for r in rows)
+        if rows[0].get("clock_drift_pct") not in (None, "") else None,
     }
 
 
@@ -122,7 +124,7 @@ def chart(stages, other_ms, title, subtitle, path):
         ax.text(v, yi, f"  {v:.2f}" if v >= 0.1 else f"  {v:.3f}", va="center", ha="left",
                 fontsize=8, color=INK2)
     ax.set_yticks(y, names, fontsize=8.5, color=INK)
-    ax.set_xlabel("ms per move (steady window, profiled)", fontsize=8.5, color=INK2)
+    ax.set_xlabel("ms per move (steady window)", fontsize=8.5, color=INK2)
     ax.tick_params(axis="x", labelsize=8, colors=INK2, length=0)
     ax.tick_params(axis="y", length=0)
     ax.grid(axis="x", color=GRID, linewidth=0.8, zorder=0)
@@ -180,7 +182,8 @@ def main():
              f"[`{args.name}/`]({args.name}/).")
     L.append("")
     gpu = env.get("gpu") or (e2e or {}).get("gpu", "?")
-    L.append(f"**Setup:** {gpu}, driver {driver(env)}, "
+    cpu = f"{env['cpu']} ({env.get('cpu_threads')} threads), " if env.get("cpu") else ""
+    L.append(f"**Setup:** {gpu}, driver {driver(env)}, {cpu}"
              f"PyTorch {env.get('torch', '?')} (CUDA {env.get('torch_cuda', '?')}), "
              f"Python {env.get('python', '?')}, WSL2: {env.get('wsl', '?')}, "
              f"commit `{(e2e or {}).get('commit') or env.get('git_commit', '?')}`.")
@@ -188,6 +191,10 @@ def main():
         L.append(f"**Test:** {e2e['game']}, seed 0, {e2e['moves']:,} moves, logging off, games "
                  f"offline; {e2e['n']} fresh runs; the steady window starts after "
                  f"{e2e['warmup']:,} moves.")
+        if e2e["drift"] is not None and abs(e2e["drift"]) > 0.5:
+            L.append(f"**Clock:** WSL2's system clock ran {e2e['drift']:+.1f}% against the monotonic "
+                     f"clock during these runs; every number here uses the monotonic clock, so "
+                     f"speedup ratios are unaffected and absolute speeds carry that much doubt.")
         if e2e["dirty"]:
             L.append("**Warning:** these runs had uncommitted changes.")
     L += ["", "## Baseline column", "",
@@ -225,11 +232,20 @@ def main():
     if prof and prof.get("stages"):
         st = prof["stages"]
         stages, other_ms = st["stages"], st["other_ms_per_move"]
+        if st.get("boundary_us") is not None:
+            how = (f"Each stage boundary waits for the GPU, so each stage's time includes its own "
+                   f"GPU work. A boundary also costs {st['boundary_us']:.1f} µs by itself "
+                   f"({st['profiling_ms_per_move']:.2f} ms per move in total); that is measured when "
+                   f"the window opens and subtracted, so the table approximates an unprofiled move: "
+                   f"{st['net_moves_per_s']:.1f} moves/s after the correction")
+        else:
+            how = ("Each stage boundary waits for the GPU, so each stage's time includes its own "
+                   "GPU work and its share of profiling overhead (this run predates the "
+                   "boundary-cost correction)")
         L += ["", "## Where one move's time goes", "",
               f"One profiled run, {st['window_moves']:,} steady moves at "
-              f"{st['moves_per_s']:.1f} moves/s. Each stage boundary waits for the GPU, so each "
-              f"stage's time includes its own GPU work; that also removes the baseline's small "
-              f"CPU/GPU overlap" + (f" (unprofiled: {e2e['steady']:.1f} moves/s)." if e2e else "."),
+              f"{st['moves_per_s']:.1f} moves/s. {how}" +
+              (f" (unprofiled runs: {e2e['steady']:.1f} moves/s)." if e2e else "."),
               "", f"![Where one move's time goes]({args.name}-stages.png)", "",
               "| Stage | Group | ms per move | Share |", "|---|---|---|---|"]
         shares = {}
@@ -254,7 +270,8 @@ def main():
               f"(training math) and Section 7's stale-weight option reach beyond it."]
         chart(stages, other_ms, "Where one move's time goes",
               f"{args.name} · {gpu} · {prof.get('game', '')} · {st['window_moves']:,} steady moves, "
-              f"profiled", DOCS / f"{args.name}-stages.png")
+              f"profiled" + (", boundary cost removed" if st.get("boundary_us") is not None else ""),
+              DOCS / f"{args.name}-stages.png")
     else:
         L += ["", "## Where one move's time goes", "", "Not measured yet: run `make bench-stages`."]
 

@@ -212,7 +212,7 @@ def main():
     obs = env.reset()
     frame = ShimFrame(obs, getattr(env, "action_space", None))
 
-    t0 = time.time()
+    t0 = time.perf_counter()           # [PROF] monotonic clock (was time.time; WSL2's drifts)
     clock = bench_summary.RunClock()   # [PROF]
     consecutive_resets = 0
     while agent.action_counter < cap:
@@ -245,10 +245,11 @@ def main():
         clock.tick(agent.action_counter)  # [PROF]
 
         if agent.action_counter % 1000 == 0:
-            aps = agent.action_counter / (time.time() - t0)
+            aps = agent.action_counter / (time.perf_counter() - t0)  # [PROF] was time.time
             print(f"  {agent.action_counter:>7} actions  score={frame.score}  "
                   f"{aps:5.1f} act/s")
 
+    clock.stop()                       # [PROF] the steady window ends with the loop
     if getattr(agent, "transition_logger", None) is not None:
         agent.transition_logger.flush()
     try:
@@ -256,7 +257,7 @@ def main():
     except Exception:
         pass
 
-    dt = time.time() - t0
+    dt = time.perf_counter() - t0      # [PROF] was time.time
     print(f"[run_local] done: {agent.action_counter} actions in {dt:.1f}s "
           f"({agent.action_counter / max(dt, 1e-9):.1f} act/s)")
     try:

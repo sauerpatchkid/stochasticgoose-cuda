@@ -61,10 +61,14 @@ def _git(*args):
 
 
 class RunClock:
+    """Times a run on the monotonic clock. It also reads the system clock
+    (time.time) at both ends: under WSL2 the two can drift apart by a few
+    percent, and `clock_drift_pct` records how much they did."""
+
     def __init__(self):
         _sync()
-        self.t0 = time.perf_counter()
-        self.t_warm = None
+        self.t0, self.r0 = time.perf_counter(), time.time()
+        self.t_warm = self.t_end = self.r_end = None
 
     def tick(self, moves):
         """Call after each move with the move count."""
@@ -72,9 +76,16 @@ class RunClock:
             _sync()
             self.t_warm = time.perf_counter()
 
+    def stop(self):
+        """Call right after the game loop, so post-run work never counts."""
+        if self.t_end is None:
+            _sync()
+            self.t_end, self.r_end = time.perf_counter(), time.time()
+            PROF.end_window()
+
     def summary(self, moves, **info):
-        _sync()
-        t_end = time.perf_counter()
+        self.stop()
+        t_end = self.t_end
         total_s = t_end - self.t0
         out = dict(info)
         out.update({
@@ -99,6 +110,8 @@ class RunClock:
                 "steady_s": steady_s,
                 "steady_moves_per_s": steady_rate,
             })
+        out["clock_drift_pct"] = (100.0 * ((self.r_end - self.r0) - total_s) / total_s
+                                  if total_s > 0 else None)
         out.update({
             "gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu",
             "torch": torch.__version__,
@@ -120,14 +133,19 @@ def report(clock, agent, **info):
               f"{s['startup_s']:.1f}s ({s['one_time_s']:.1f}s one-time)")
     else:
         print(f"[run_local] no steady window: run more than PROF_WARMUP={PROF.warmup} moves")
+    if s["clock_drift_pct"] is not None and abs(s["clock_drift_pct"]) > 0.5:
+        print(f"[run_local] note: the system clock ran {s['clock_drift_pct']:+.1f}% against the "
+              f"monotonic clock this run (all numbers use the monotonic clock)")
     stages = s["stages"].get("stages") if s["stages"] else None
     if stages:
-        print(f"[run_local] stages over {s['stages']['window_moves']} moves "
-              f"(profiled: {s['stages']['moves_per_s']:.1f} act/s):")
+        p = s["stages"]
+        print(f"[run_local] stages over {p['window_moves']} moves (profiled {p['moves_per_s']:.1f} "
+              f"act/s; {p['boundary_us']:.1f} us per stage boundary removed -> "
+              f"{p['net_moves_per_s']:.1f} act/s):")
         for name, st in stages.items():
             print(f"    {name:<16} {st['ms_per_move']:8.3f} ms/move  {100 * st['share']:5.1f}%")
-        print(f"    {'other':<16} {s['stages']['other_ms_per_move']:8.3f} ms/move  "
-              f"{100 * s['stages']['other_share']:5.1f}%")
+        print(f"    {'other':<16} {p['other_ms_per_move']:8.3f} ms/move  "
+              f"{100 * p['other_share']:5.1f}%")
     log_dir = getattr(agent, "log_dir", None)
     if log_dir:
         with open(os.path.join(log_dir, "summary.json"), "w") as f:
