@@ -1,0 +1,120 @@
+{
+  "game": "ls20",
+  "agent_kind": "goose",
+  "seed": 3562366237,
+  "cap": 20000,
+  "moves": 20000,
+  "total_s": 178.71145487800095,
+  "moves_per_s": 111.91224431390359,
+  "warmup_moves": 2000,
+  "startup_s": 20.380608431001747,
+  "one_time_s": 2.7882921591129453,
+  "steady_moves": 18000,
+  "steady_s": 158.3308464469992,
+  "steady_moves_per_s": 113.68599615252766,
+  "gpu": "NVIDIA GeForce RTX 5090",
+  "torch": "2.8.0+cu128",
+  "git_commit": "0b59535",
+  "git_dirty": false,
+  "switches": {
+    "EVAL_LOG_METRICS": "0",
+    "EVAL_LOG_TRANSITIONS": "0",
+    "EVAL_MAX_ACTIONS": "20000",
+    "EVAL_SAVE_VIS": "0",
+    "EVAL_SEED": "0",
+    "PROF_STAGES": "1"
+  },
+  "stages": {
+    "window_moves": 18000,
+    "window_s": 158.33829401700132,
+    "moves_per_s": 113.68064883954906,
+    "stages": {
+      "train_step": {
+        "calls": 3575,
+        "ms_per_move": 6.103063479162504,
+        "us_per_call": 30728.71122375526,
+        "share": 0.6938002162201492
+      },
+      "move_pick": {
+        "calls": 17862,
+        "ms_per_move": 0.7177756317180157,
+        "us_per_call": 723.3210934343458,
+        "share": 0.08159719953492126
+      },
+      "model_guess": {
+        "calls": 17862,
+        "ms_per_move": 0.6266821357255847,
+        "us_per_call": 631.5238183328029,
+        "share": 0.07124163180543883
+      },
+      "game_step": {
+        "calls": 18000,
+        "ms_per_move": 0.5303498243962773,
+        "us_per_call": 530.3498243962773,
+        "share": 0.06029051214930972
+      },
+      "batch_build": {
+        "calls": 3575,
+        "ms_per_move": 0.3539445055064587,
+        "us_per_call": 1782.0982095430088,
+        "share": 0.04023664103916757
+      },
+      "copy_out": {
+        "calls": 17862,
+        "ms_per_move": 0.10050743226343507,
+        "us_per_call": 101.28394248918549,
+        "share": 0.011425750112904327
+      },
+      "copy_screen_h2d": {
+        "calls": 17862,
+        "ms_per_move": 0.09570385234231556,
+        "us_per_call": 96.44325059689173,
+        "share": 0.010879676030718832
+      },
+      "onehot_cpu": {
+        "calls": 17862,
+        "ms_per_move": 0.09351425472414121,
+        "us_per_call": 94.2367363696418,
+        "share": 0.01063076115278724
+      },
+      "sample": {
+        "calls": 3575,
+        "ms_per_move": 0.025898473777690216,
+        "us_per_call": 130.39790992962907,
+        "share": 0.0029441553030018714
+      },
+      "frame_compare": {
+        "calls": 17724,
+        "ms_per_move": 0.01685617841293505,
+        "us_per_call": 17.118664603522394,
+        "share": 0.001916221298937657
+      },
+      "hash": {
+        "calls": 17724,
+        "ms_per_move": 0.013287752404519577,
+        "us_per_call": 13.494670688408506,
+        "share": 0.0015105603149650638
+      },
+      "raw_frame": {
+        "calls": 17862,
+        "ms_per_move": 0.009397790514615027,
+        "us_per_call": 9.470396890777657,
+        "share": 0.0010683469233595962
+      },
+      "action_text": {
+        "calls": 17862,
+        "ms_per_move": 0.009387296441370077,
+        "us_per_call": 9.459821741387382,
+        "share": 0.0010671539503041404
+      },
+      "store": {
+        "calls": 17724,
+        "ms_per_move": 0.004925212449961691,
+        "us_per_call": 5.001908378430966,
+        "share": 0.0005599013469842701
+      }
+    },
+    "other_ms_per_move": 0.0952780699935829,
+    "other_share": 0.010831272817050475
+  }
+}

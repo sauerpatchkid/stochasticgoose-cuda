@@ -1,0 +1,25 @@
+label,metric_row,item,median_us,iqr_us,samples,per_cycle,per_cycle_ms,gpu,torch,git_commit,git_dirty
+baseline,One-hot encoding,per move: screen to 16 layers on the CPU,20.338,0.635,5,5,0.1017,NVIDIA GeForce RTX 5090,2.8.0+cu128,0b59535,False
+baseline,One-hot encoding,per training step: stack 64 stored screens + float,434.323,5.999,3,1,0.4343,NVIDIA GeForce RTX 5090,2.8.0+cu128,0b59535,False
+baseline,One-hot encoding,check: _frame_to_tensor (one-hot + copy to GPU),115.107,20.243,9,0,0.0,NVIDIA GeForce RTX 5090,2.8.0+cu128,0b59535,False
+baseline,CPU-GPU transfer,per move: screen to GPU (256 KB),44.292,0.846,23,5,0.2215,NVIDIA GeForce RTX 5090,2.8.0+cu128,0b59535,False
+baseline,CPU-GPU transfer,per move: screen back to CPU (256 KB) + bool,56.907,0.907,18,5,0.2845,NVIDIA GeForce RTX 5090,2.8.0+cu128,0b59535,False
+baseline,CPU-GPU transfer,"per move: score list to CPU (16 KB), twice",39.423,1.355,26,10,0.3942,NVIDIA GeForce RTX 5090,2.8.0+cu128,0b59535,False
+baseline,CPU-GPU transfer,per training step: batch to GPU (16.8 MB),776.755,18.311,13,1,0.7768,NVIDIA GeForce RTX 5090,2.8.0+cu128,0b59535,False
+baseline,CPU-GPU transfer,per training step: moves + labels to GPU (2 copies),49.29,1.745,21,1,0.0493,NVIDIA GeForce RTX 5090,2.8.0+cu128,0b59535,False
+baseline,Experience-buffer sampling,"10,000 entries: pick + read 64 (as the agent does)",101.687,1.476,10,1,0.1017,NVIDIA GeForce RTX 5090,2.8.0+cu128,0b59535,False
+baseline,Experience-buffer sampling,"10,000 entries: pick 64 (np.random.choice)",96.08,1.172,11,0,0.0,NVIDIA GeForce RTX 5090,2.8.0+cu128,0b59535,False
+baseline,Experience-buffer sampling,"10,000 entries: read 64 from the deque",4.563,0.048,22,0,0.0,NVIDIA GeForce RTX 5090,2.8.0+cu128,0b59535,False
+baseline,Experience-buffer sampling,"100,000 entries: pick + read 64 (as the agent does)",984.246,15.77,11,1,0.9842,NVIDIA GeForce RTX 5090,2.8.0+cu128,0b59535,False
+baseline,Experience-buffer sampling,"100,000 entries: pick 64 (np.random.choice)",935.04,14.397,11,0,0.0,NVIDIA GeForce RTX 5090,2.8.0+cu128,0b59535,False
+baseline,Experience-buffer sampling,"100,000 entries: read 64 from the deque",23.693,0.045,5,0,0.0,NVIDIA GeForce RTX 5090,2.8.0+cu128,0b59535,False
+baseline,Experience-buffer sampling,"200,000 entries: pick + read 64 (as the agent does)",1967.775,7.652,6,1,1.9678,NVIDIA GeForce RTX 5090,2.8.0+cu128,0b59535,False
+baseline,Experience-buffer sampling,"200,000 entries: pick 64 (np.random.choice)",1911.892,29.772,6,0,0.0,NVIDIA GeForce RTX 5090,2.8.0+cu128,0b59535,False
+baseline,Experience-buffer sampling,"200,000 entries: read 64 from the deque",54.43,0.598,19,0,0.0,NVIDIA GeForce RTX 5090,2.8.0+cu128,0b59535,False
+baseline,Frame comparison,per move: np.array_equal on two 4 KB screens,1.232,0.014,9,5,0.0062,NVIDIA GeForce RTX 5090,2.8.0+cu128,0b59535,False
+baseline,Frame hashing,per move: xxh64 of the 64 KB one-hot state + move,3.465,0.053,29,5,0.0173,NVIDIA GeForce RTX 5090,2.8.0+cu128,0b59535,False
+baseline,Frame hashing,for comparison: xxh64 of the raw 4 KB screen + move,0.388,0.003,26,0,0.0,NVIDIA GeForce RTX 5090,2.8.0+cu128,0b59535,False
+baseline,Model guess (new row),"per move: forward pass, batch 1",476.31,4.258,21,5,2.3816,NVIDIA GeForce RTX 5090,2.8.0+cu128,0b59535,False
+baseline,Move-pick time (new row),per move: _sample_from_combined_output,295.975,30.174,34,5,1.4799,NVIDIA GeForce RTX 5090,2.8.0+cu128,0b59535,False
+baseline,CNN training update,"per step: forward + backward + Adam, batch 64",29607.639,708.587,28,1,29.6076,NVIDIA GeForce RTX 5090,2.8.0+cu128,0b59535,False
+baseline,CNN training update,"check: _train_action_model at 10,000 entries",32887.109,1022.456,31,0,0.0,NVIDIA GeForce RTX 5090,2.8.0+cu128,0b59535,False
