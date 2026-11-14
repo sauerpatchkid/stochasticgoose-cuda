@@ -14,8 +14,8 @@ REPORT ?= baseline-v0
 RUN_ENV = PYTHONHASHSEED=0 EVAL_SEED=$(SEED) EVAL_MAX_ACTIONS=$(CAP) \
           EVAL_LOG_METRICS=0 EVAL_LOG_TRANSITIONS=0 EVAL_SAVE_VIS=0
 
-.PHONY: setup env toolchain games game-versions smoke random-floor test clean \
-        bench bench-stages micro reference det-check report baseline nsys
+.PHONY: setup env toolchain kernels build-check games game-versions smoke random-floor \
+        test clean bench bench-stages micro reference det-check report baseline nsys
 
 setup:          # create .venv with the pinned versions (Python 3.12)
 	uv sync --frozen
@@ -25,6 +25,19 @@ env:            # record GPU, driver, CUDA, PyTorch and WSL versions in results/
 
 toolchain:      # put the CUDA 12.8 compiler (nvcc) in .toolchain/: no sudo, 87 MB download
 	uv run --no-project --with zstandard python tools/get_nvcc.py
+
+# --- Our CUDA kernels (see README "Our kernels") ------------------------------
+# CUDA_HOME is the folder that holds bin/nvcc: the repo's own copy from
+# `make toolchain` if it is there, otherwise a system-wide CUDA toolkit, and
+# last whatever nvcc is on PATH. tools/env_report.py looks in the same order.
+CUDA_HOME ?= $(firstword $(wildcard .toolchain/cuda-12.8 /usr/local/cuda-12.8 /usr/local/cuda) \
+                         $(patsubst %/bin/nvcc,%,$(shell command -v nvcc 2>/dev/null)))
+
+kernels:        # compile kernels/ into kernels/libgoose.so with nvcc (ARCH=sm_75 for another GPU)
+	$(MAKE) -C kernels CUDA_HOME="$(abspath $(CUDA_HOME))"
+
+build-check: kernels  # run the check kernels next to a running agent; time one kernel call
+	uv run --frozen python bench/build_check.py
 
 games:          # one-time download of the games in games.txt into environment_files/
 	uv run --frozen python tools/fetch_games.py

@@ -1,0 +1,40 @@
+# Our CUDA kernels, compiled by nvcc into one shared library, libgoose.so, that
+# Python loads with ctypes (goose_cuda.py).
+#
+#   make kernels                 from the repo root: finds nvcc for you
+#   make kernels ARCH=sm_75      for another GPU (sm_75 is Colab's T4)
+#   make -C kernels clean
+#
+# CUDA_HOME is the folder that holds bin/nvcc. The repo root's Makefile passes
+# it in; run alone, this file looks in the same places.
+
+CUDA_HOME ?= $(firstword $(wildcard ../.toolchain/cuda-12.8 /usr/local/cuda-12.8 /usr/local/cuda))
+NVCC := $(CUDA_HOME)/bin/nvcc
+
+# The GPU the kernels are compiled for. sm_120 is the RTX 5090 (compute
+# capability 12.0), where every reported number comes from.
+ARCH ?= sm_120
+
+SOURCES := check.cu
+HEADERS := goose.h
+
+# --cudart shared: use the CUDA runtime PyTorch has already loaded instead of
+# building a second copy into the library (nvcc's default).
+NVCCFLAGS := -O3 -arch=$(ARCH) -Xcompiler -fPIC -DGOOSE_ARCH='"$(ARCH)"'
+
+.PHONY: all clean FORCE
+all: libgoose.so
+
+# Always rebuilt (FORCE): it takes a few seconds, and a library left over from
+# other flags or another ARCH can never be picked up by mistake.
+libgoose.so: $(SOURCES) $(HEADERS) FORCE
+	@test -x "$(NVCC)" || { echo "No nvcc found (CUDA_HOME='$(CUDA_HOME)'). Run 'make toolchain' in the repo root first."; exit 1; }
+	@"$(NVCC)" --version | tail -n 2 | head -n 1
+	@gcc --version | head -n 1
+	"$(NVCC)" $(NVCCFLAGS) -shared --cudart shared -o $@ $(SOURCES)
+	@echo "built kernels/$@ for $(ARCH)"
+
+clean:
+	rm -f libgoose.so *.o
+
+FORCE:

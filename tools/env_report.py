@@ -35,7 +35,7 @@ def find_nvcc():
 
     Looked for in this order: $CUDA_HOME if it is set, the repo's own copy from
     `make toolchain` (.toolchain/cuda-12.8), a system-wide toolkit, and last
-    whatever `nvcc` is on PATH.
+    whatever `nvcc` is on PATH. The Makefile's CUDA_HOME uses the same order.
     """
     homes = [os.environ["CUDA_HOME"]] if os.environ.get("CUDA_HOME") else []
     homes += [ROOT / ".toolchain" / "cuda-12.8"] + SYSTEM_CUDA

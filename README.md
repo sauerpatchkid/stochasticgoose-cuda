@@ -68,6 +68,22 @@ Either way nvcc must match PyTorch's CUDA version (12.8 here). `make env` shows
 which nvcc it found and warns if the versions differ. Colab ships its own CUDA
 toolkit; the notebook checks its version.
 
+### Our kernels
+
+`make kernels` compiles the CUDA sources in `kernels/` into one shared library,
+`kernels/libgoose.so`. `goose_cuda.py` loads it with `ctypes` and passes each
+kernel the GPU address of a PyTorch tensor, so a kernel works on memory PyTorch
+owns and nothing is copied. The library carries no CUDA runtime of its own
+(`--cudart shared`): it uses the one PyTorch has loaded, and its kernels run in
+PyTorch's CUDA context on its default stream, in order with PyTorch's own work.
+
+The library is built for the RTX 5090 (`sm_120`). For another GPU pass its
+architecture, e.g. `make kernels ARCH=sm_75` on a Colab T4.
+
+`make build-check` shows the path works on your machine: it runs a kernel on
+PyTorch tensors, keeps doing so next to a running agent, and times what one
+kernel call costs from Python.
+
 ## Setup: Google Colab
 
 Open [notebooks/colab_setup.ipynb](notebooks/colab_setup.ipynb) in Colab and
@@ -83,6 +99,8 @@ Colab numbers are for development only; reported numbers come from the 5090.
 | `make setup` | Create `.venv` with the pinned versions |
 | `make env` | Record GPU, driver, CUDA, PyTorch and package versions in `results/env.json` |
 | `make toolchain` | Put the CUDA 12.8 compiler (`nvcc`) in `.toolchain/`: no sudo, 87 MB download |
+| `make kernels` | Compile `kernels/` into `kernels/libgoose.so` with nvcc (`ARCH=sm_75` for another GPU) |
+| `make build-check` | Run the check kernels on PyTorch tensors and next to a running agent; time one kernel call |
 | `make games` | Download the games in `games.txt` into `environment_files/` (once) |
 | `make game-versions` | List the cached game versions |
 | `make smoke` | Baseline agent, one game, offline, logging off; prints the steady moves per second |
@@ -154,6 +172,8 @@ run_local.py              game loop against the in-process arc-agi engine
 random_agent.py           no-model agent: times the game loop alone
 eval_common.py, utils.py  seeding, move cap, logging switches, output folders
 ARC-AGI-3-Agents/         vendored harness types (MIT)
+kernels/                  our CUDA kernels and their Makefile; builds libgoose.so
+goose_cuda.py             loads libgoose.so with ctypes: one Python function per kernel
 prof.py, bench_summary.py stage timers; start-up vs steady speed (Section 1)
 bench/                    benchmarks, reference capture, report (Section 1)
 tools/                    game download, environment report, CUDA compiler download
