@@ -14,6 +14,7 @@ correctness check.
   | Branch | Plan section |
   |---|---|
   | `infra/s1-timers` | 1. Measure the baseline |
+  | `infra/setup` | Setup for the CUDA work: compiler, build check |
   | `infra/s2-cuda-pipeline` | 2. Build pipeline and first kernel |
   | `opt/s3-gpu-screens` | 3. Keep screens on the GPU |
   | `opt/s4-batch-sampling` | 4. Pick 64 memories directly |

@@ -13,6 +13,9 @@ __pycache__/
 # Game files from `make games` (re-download any time)
 /environment_files/
 
+# The CUDA compiler from `make toolchain` (re-download any time)
+/.toolchain/
+
 # Secrets: never commit API keys or GitHub tokens
 .env
 

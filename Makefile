@@ -14,7 +14,7 @@ REPORT ?= baseline-v0
 RUN_ENV = PYTHONHASHSEED=0 EVAL_SEED=$(SEED) EVAL_MAX_ACTIONS=$(CAP) \
           EVAL_LOG_METRICS=0 EVAL_LOG_TRANSITIONS=0 EVAL_SAVE_VIS=0
 
-.PHONY: setup env games game-versions smoke random-floor test clean \
+.PHONY: setup env toolchain games game-versions smoke random-floor test clean \
         bench bench-stages micro reference det-check report baseline nsys
 
 setup:          # create .venv with the pinned versions (Python 3.12)
@@ -22,6 +22,9 @@ setup:          # create .venv with the pinned versions (Python 3.12)
 
 env:            # record GPU, driver, CUDA, PyTorch and WSL versions in results/env.json
 	uv run --frozen python tools/env_report.py
+
+toolchain:      # put the CUDA 12.8 compiler (nvcc) in .toolchain/: no sudo, 87 MB download
+	uv run --no-project --with zstandard python tools/get_nvcc.py
 
 games:          # one-time download of the games in games.txt into environment_files/
 	uv run --frozen python tools/fetch_games.py

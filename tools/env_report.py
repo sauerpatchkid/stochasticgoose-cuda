@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Record the setup every reported number depends on (plan Section 1.6).
 
-Prints the GPU, driver, CUDA, PyTorch, WSL and package versions, flags the two
-mismatches that break CUDA work, and saves everything to results/env.json so a
-results table can say exactly what produced it.
+Prints the GPU, driver, CUDA, PyTorch, WSL and package versions and which nvcc
+it found, flags the mismatches that break CUDA work, and saves everything to
+results/env.json so a results table can say exactly what produced it.
 
     uv run python tools/env_report.py
 """
@@ -18,6 +18,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PACKAGES = ["torch", "numpy", "xxhash", "arc-agi", "arcengine", "tensorboard", "pydantic"]
+# Where a system-wide CUDA toolkit puts itself (apt's cuda-toolkit-12-8, Colab).
+SYSTEM_CUDA = ["/usr/local/cuda-12.8", "/usr/local/cuda"]
 
 
 def run(cmd):
@@ -28,12 +30,36 @@ def run(cmd):
         return None
 
 
-def nvcc_version():
-    nvcc = shutil.which("nvcc")
-    if nvcc is None and Path("/usr/local/cuda/bin/nvcc").exists():
-        nvcc = "/usr/local/cuda/bin/nvcc"
-    match = re.search(r"release (\d+\.\d+)", run([nvcc, "--version"]) or "") if nvcc else None
-    return match.group(1) if match else None
+def find_nvcc():
+    """Path of the CUDA compiler our kernels are built with, or None.
+
+    Looked for in this order: $CUDA_HOME if it is set, the repo's own copy from
+    `make toolchain` (.toolchain/cuda-12.8), a system-wide toolkit, and last
+    whatever `nvcc` is on PATH.
+    """
+    homes = [os.environ["CUDA_HOME"]] if os.environ.get("CUDA_HOME") else []
+    homes += [ROOT / ".toolchain" / "cuda-12.8"] + SYSTEM_CUDA
+    for home in homes:
+        nvcc = Path(home) / "bin" / "nvcc"
+        if nvcc.is_file() and os.access(nvcc, os.X_OK):
+            return str(nvcc)
+    return shutil.which("nvcc")
+
+
+def nvcc_version(nvcc):
+    """(CUDA release, exact build) of `nvcc`, e.g. ("12.8", "12.8.93"); None for unknown."""
+    text = (run([nvcc, "--version"]) or "") if nvcc else ""
+    release = re.search(r"release (\d+\.\d+)", text)
+    build = re.search(r"\bV(\d+(?:\.\d+)+)", text)
+    return (release.group(1) if release else None, build.group(1) if build else None)
+
+
+def shown(path):
+    """`path` relative to the repo when it is inside it, so no home folder is recorded."""
+    try:
+        return str(Path(path).relative_to(ROOT))
+    except ValueError:
+        return str(path)
 
 
 def has_kernels_for(arch_list, major, minor):
@@ -57,6 +83,8 @@ def main():
                 break
     except OSError:
         pass
+    nvcc = find_nvcc()
+    nvcc_release, nvcc_build = nvcc_version(nvcc)
     info = {
         "cpu": cpu,
         "cpu_threads": os.cpu_count(),
@@ -66,7 +94,9 @@ def main():
         "torch_cuda": torch.version.cuda,
         "cudnn": torch.backends.cudnn.version(),
         "cuda_available": torch.cuda.is_available(),
-        "nvcc": nvcc_version(),
+        "nvcc": nvcc_release,
+        "nvcc_build": nvcc_build,
+        "nvcc_path": shown(nvcc) if nvcc else None,
         "nvidia_smi": run(["nvidia-smi", "--query-gpu=name,driver_version,memory.total",
                            "--format=csv,noheader"]),
         "git_commit": run(["git", "rev-parse", "--short", "HEAD"]),
@@ -83,6 +113,9 @@ def main():
                             f"{major}.{minor}.")
     else:
         warnings.append("PyTorch sees no CUDA GPU, so the agent will run on the CPU.")
+    if nvcc is None:
+        warnings.append("No nvcc found. Our kernels need it: run `make toolchain` "
+                        "(README, \"CUDA compiler\").")
     if info["nvcc"] and info["torch_cuda"] and \
             info["nvcc"].split(".")[0] != info["torch_cuda"].split(".")[0]:
         warnings.append(f"nvcc is CUDA {info['nvcc']} but PyTorch was built with CUDA "

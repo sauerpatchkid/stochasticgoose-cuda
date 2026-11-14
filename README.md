@@ -51,10 +51,22 @@ access is much faster there and OneDrive can't corrupt `.git`.
 4. Run the baseline: `make smoke`. It plays ls20 for 5,000 moves with a fixed
    seed and logging off, offline, and prints the steady moves per second.
 
-The CUDA toolkit (`nvcc`) is only needed from Section 2 on. In WSL2, install
-`cuda-toolkit-12-8` from NVIDIA's WSL-Ubuntu repository and never a Linux
-display driver: the Windows driver already serves WSL2. The toolkit must match
-PyTorch's CUDA version (12.8 here); `make env` warns if it doesn't.
+### CUDA compiler
+
+Building our kernels needs the CUDA compiler, `nvcc`. PyTorch brings the
+libraries that run GPU code but not the compiler, so get it in one of two ways:
+
+- **`make toolchain`** (what the 5090 machine uses). It downloads NVIDIA's own
+  nvcc 12.8.93 packages (87 MB), checks each against a pinned checksum and
+  unpacks them into `.toolchain/` inside the repo. No sudo, and nothing outside
+  that folder changes; delete the folder to remove it.
+- **Or install the full toolkit system-wide.** In WSL2 that is
+  `cuda-toolkit-12-8` from NVIDIA's WSL-Ubuntu repository, and never a Linux
+  display driver: the Windows driver already serves WSL2.
+
+Either way nvcc must match PyTorch's CUDA version (12.8 here). `make env` shows
+which nvcc it found and warns if the versions differ. Colab ships its own CUDA
+toolkit; the notebook checks its version.
 
 ## Setup: Google Colab
 
@@ -70,6 +82,7 @@ Colab numbers are for development only; reported numbers come from the 5090.
 |---|---|
 | `make setup` | Create `.venv` with the pinned versions |
 | `make env` | Record GPU, driver, CUDA, PyTorch and package versions in `results/env.json` |
+| `make toolchain` | Put the CUDA 12.8 compiler (`nvcc`) in `.toolchain/`: no sudo, 87 MB download |
 | `make games` | Download the games in `games.txt` into `environment_files/` (once) |
 | `make game-versions` | List the cached game versions |
 | `make smoke` | Baseline agent, one game, offline, logging off; prints the steady moves per second |
@@ -143,7 +156,7 @@ eval_common.py, utils.py  seeding, move cap, logging switches, output folders
 ARC-AGI-3-Agents/         vendored harness types (MIT)
 prof.py, bench_summary.py stage timers; start-up vs steady speed (Section 1)
 bench/                    benchmarks, reference capture, report (Section 1)
-tools/                    game download, environment report
+tools/                    game download, environment report, CUDA compiler download
 tests/                    pytest checks; tests/reference/ holds the saved references
 notebooks/                Colab setup
 docs/                     plan snapshot, contribution log, kept results
