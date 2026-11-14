@@ -14,8 +14,8 @@ REPORT ?= baseline-v0
 RUN_ENV = PYTHONHASHSEED=0 EVAL_SEED=$(SEED) EVAL_MAX_ACTIONS=$(CAP) \
           EVAL_LOG_METRICS=0 EVAL_LOG_TRANSITIONS=0 EVAL_SAVE_VIS=0
 
-.PHONY: setup env toolchain kernels build-check games game-versions smoke random-floor \
-        test clean bench bench-stages micro reference det-check report baseline nsys
+.PHONY: setup env toolchain kernels build-check d-first-look games game-versions smoke \
+        random-floor test clean bench bench-stages micro reference det-check report baseline nsys
 
 setup:          # create .venv with the pinned versions (Python 3.12)
 	uv sync --frozen
@@ -38,6 +38,10 @@ kernels:        # compile kernels/ into kernels/libgoose.so with nvcc (ARCH=sm_7
 
 build-check: kernels  # run the check kernels next to a running agent; time one kernel call
 	uv run --frozen python bench/build_check.py
+
+# --- D, the training-math settings: a first look, with no change to the agent ---
+d-first-look:   # time the training step and the guess with each setting on, alone and together
+	uv run --frozen python bench/d_first_look.py
 
 games:          # one-time download of the games in games.txt into environment_files/
 	uv run --frozen python tools/fetch_games.py

@@ -11,3 +11,4 @@ same pull request as the work.
 | 2026-11-02 | Matt | 1. Measure the baseline | Stage timers, end-to-end and micro benchmarks, reference capture, deterministic check, report | `infra/s1-timers` |
 | 2026-11-14 | Matt | Setup | CUDA compiler without sudo (`make toolchain`); `make env` reports which nvcc it found | `infra/setup` |
 | 2026-11-14 | Matt | Setup | Build path for our kernels: `kernels/` to `libgoose.so` to `goose_cuda.py`; build check and the cost of one kernel call (`make build-check`) | `infra/setup` |
+| 2026-11-14 | Matt | Setup | First look at the training-math settings: training step and guess timed with each one on (`make d-first-look`) | `infra/setup` |

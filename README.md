@@ -101,6 +101,7 @@ Colab numbers are for development only; reported numbers come from the 5090.
 | `make toolchain` | Put the CUDA 12.8 compiler (`nvcc`) in `.toolchain/`: no sudo, 87 MB download |
 | `make kernels` | Compile `kernels/` into `kernels/libgoose.so` with nvcc (`ARCH=sm_75` for another GPU) |
 | `make build-check` | Run the check kernels on PyTorch tensors and next to a running agent; time one kernel call |
+| `make d-first-look` | Time the training step and the guess with each training-math setting on, alone and together; the agent is not changed |
 | `make games` | Download the games in `games.txt` into `environment_files/` (once) |
 | `make game-versions` | List the cached game versions |
 | `make smoke` | Baseline agent, one game, offline, logging off; prints the steady moves per second |
