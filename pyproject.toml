@@ -21,7 +21,8 @@ dependencies = [
 ]
 
 [dependency-groups]
-# ninja builds our CUDA extensions (torch.utils.cpp_extension); pytest runs tests/.
+# pytest runs tests/. ninja is no longer used: nvcc builds our kernels (see
+# kernels/Makefile). It stays listed so uv.lock does not change.
 dev = [
     "ninja",
     "pytest",

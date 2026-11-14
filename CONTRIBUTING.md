@@ -1,29 +1,36 @@
 # How we work
 
-The rules come from the plan's ground rules: only the hot spots become CUDA,
-every change is an on/off setting, every reported number comes from the same
-test on the same machine, and a change counts only after it passes its
-correctness check.
+The rules come from the plan's ground rules ([docs/plan.md](docs/plan.md)): GPU
+parts first and extras last, one switch and one file per part, every reported
+number from the same test on the same machine, and a part's number counts only
+after it passes its check.
 
 ## Branches
 
 - **`main`** always runs. With every switch off it behaves exactly like the
   tag `baseline-v0`.
-- **One branch per attempt**, cut from `main` and named after its plan section:
+- **One branch per part**, cut from `main` and named after the part:
 
-  | Branch | Plan section |
-  |---|---|
-  | `infra/s1-timers` | 1. Measure the baseline |
-  | `infra/setup` | Setup for the CUDA work: compiler, build check |
-  | `infra/s2-cuda-pipeline` | 2. Build pipeline and first kernel |
-  | `opt/s3-gpu-screens` | 3. Keep screens on the GPU |
-  | `opt/s4-batch-sampling` | 4. Pick 64 memories directly |
-  | `opt/s5-gpu-pick` | 5. The GPU picks the move |
-  | `opt/s6-frame-compare` | 6. Frame comparison and hashing |
-  | `opt/s7-overlap` | 7. Work in parallel |
-  | `opt/s8-train-math` | 8. Tune the training math |
+  | Part | Branch | Switch |
+  |---|---|---|
+  | Part 0. Baseline | `infra/s1-timers` | none |
+  | Setup: compiler, build check, first look at D | `infra/setup` | none |
+  | Part 1. Our CUDA kernels `expand` and `pick` | `infra/part1-kernels` | none: the agent is unchanged |
+  | A. GPU move pick | `opt/a-gpu-pick` | `OPT_GPU_PICK` |
+  | B. Compact screens | `opt/b-compact-screens` | `OPT_COMPACT_SCREENS` |
+  | D. Training-math settings | `opt/d-train-math` | `OPT_CUDNN_BENCHMARK`, `OPT_FUSED_ADAM`, `OPT_CHANNELS_LAST`, `OPT_BF16` |
+  | E. Tuned kernels | `opt/e-tuned-kernels` | not named yet |
+  | I. Train-ahead on a second stream (stretch) | `opt/i-train-ahead` | `OPT_TRAIN_AHEAD` |
+  | L1. GPU-resident replay buffer | `opt/l1-gpu-buffer` | `OPT_GPU_BUFFER` |
+  | L2. GPU compare and hash kernels | `opt/l2-gpu-compare` | `OPT_GPU_COMPARE` |
+  | L3. Overlap with CUDA streams | `opt/l3-overlap` | `OPT_OVERLAP` |
+  | C. Direct sampling (extra) | `opt/c-fast-sample` | `OPT_FAST_SAMPLE` |
+  | F. Skip the unused head (extra) | `opt/f-skip-unused-head` | `OPT_SKIP_UNUSED_HEAD` |
+  | G. Train once per distinct screen (extra) | `opt/g-batch-dedup` | `OPT_BATCH_DEDUP` |
+  | H. Reuse the guess (extra) | `opt/h-reuse-guess` | `OPT_REUSE_GUESS` |
 
-  A second try at the same section gets a suffix, e.g. `opt/s5-gpu-pick-inverse-cdf`.
+  The order the parts are built in is in [docs/plan.md](docs/plan.md). A second
+  try at the same part gets a suffix, e.g. `opt/a-gpu-pick-parallel-scan`.
 - **Attempts that don't pay off stay as branches.** Don't delete them: they
   become the report's "what didn't help".
 
@@ -31,52 +38,60 @@ Start a branch:
 
 ```bash
 git switch main && git pull
-git switch -c opt/s5-gpu-pick
+git switch -c opt/a-gpu-pick
 ```
 
-Before opening a pull request, bring in what others merged:
+Before merging, bring in what others merged:
 `git fetch origin && git rebase origin/main`.
 
 ## Switches
 
-- Every optimization is one environment variable named `OPT_<NAME>`, off by
-  default, e.g. `OPT_GPU_EXPAND=1`. Read it with
-  `eval_common.env_flag("OPT_GPU_EXPAND", False)`.
+- Every improvement is one environment variable named `OPT_<NAME>`, off by
+  default, e.g. `OPT_GPU_PICK=1`. Read it with
+  `eval_common.env_flag("OPT_GPU_PICK", False)`.
+- A part's code lives in its own file under `opt/`, e.g. `opt/gpu_pick.py`.
 - With a switch off, the code path is exactly the original one.
-- If a CUDA extension fails to build, print a warning and fall back to the
-  original Python path, so a teammate without a working build can still run
-  the agent.
-- Add every new switch to the table below in the same pull request.
-- `PROF_*` switches are measurement tools, not optimizations: they never go in
+- If a switch needs our kernels and `kernels/libgoose.so` is missing or will
+  not load, print a warning and fall back to the original Python path, so a
+  teammate without a working build can still run the agent.
+- Add every new switch to the table below in the same branch.
+- `PROF_*` switches are measurement tools, not improvements: they never go in
   this table (see README "Measuring").
 
-| Switch | Plan section | What it turns on |
+Switches that exist in `main`:
+
+| Switch | Part | What it turns on |
 |---|---|---|
 | (none yet) | | |
 
-## Pull requests into `main`
+## Merging into `main`
 
-Copy this checklist into the pull request description:
+A part's branch (`opt/...`) merges through a pull request. Copy this checklist
+into its description:
 
 ```
-- [ ] One plan section, one switch (off by default)
-- [ ] With the switch off, `make smoke` behaves as before
-- [ ] Correctness check passed (say which: unit check against saved reference
-      outputs / deterministic first 2,000 moves / statistical check), output pasted
-- [ ] Before/after numbers from the 5090: `make bench` and `make micro` with the
-      switch off and on (5 repeats each; paste both summaries)
+- [ ] One part, its switch off by default, its code in its own file
 - [ ] `make test` passes
+- [ ] The part's check and its result: exact match with the saved references /
+      saved 2,000-move trace / level check (if a level check is still running,
+      say so)
+- [ ] One before-and-after line from the 5090: the command and both numbers
 - [ ] docs/contributions.md updated
 ```
 
-Only numbers from the RTX 5090 are reported. Numbers from Colab or other GPUs
-are fine for development but stay out of the results tables.
+The report's final numbers come from one ladder run after the code freeze, so a
+merge needs only the one line. Only numbers from the RTX 5090 are reported.
+Numbers from Colab or other GPUs are fine for development but stay out of the
+results tables.
+
+Setup and measurement branches (`infra/...`) add no switch and leave the agent
+unchanged. They are fast-forwarded into `main` once `make test` passes.
 
 ## Results
 
 `results/` holds raw run output and is ignored by git. Numbers worth keeping
-(a summary CSV, a chart) go in `docs/results/` and are committed with the pull
-request that produced them, together with that run's `results/env.json`.
+(a summary CSV, a chart) go in `docs/results/` and are committed with the
+branch that produced them, together with that run's `results/env.json`.
 
 ## Commits
 

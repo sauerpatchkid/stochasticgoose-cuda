@@ -1,7 +1,7 @@
 # StochasticGoose CUDA (CMPE 214): common commands.
 # Override the variables on the command line, e.g.  make smoke GAME=ft09 CAP=5000
 #
-# Every timed run uses the plan's fixed test conditions (Section 1.2): one game,
+# Every timed run uses the plan's fixed test conditions (docs/plan.md): one game,
 # one seed, a fixed move cap, logging and pictures off, and games loaded OFFLINE
 # so no network call can land inside a measurement.
 
@@ -61,7 +61,7 @@ test:           # plumbing checks (CPU or GPU)
 clean:          # delete run outputs (keeps results/env.json)
 	rm -rf results/runs
 
-# --- Section 1: measure the baseline (see README "Measuring") ----------------
+# --- Part 0: measure the baseline (see README "Measuring") -------------------
 # Every timed number comes from the RTX 5090; each output records its GPU.
 
 bench:          # 5 fresh 20,000-move runs of the fixed test: steady speed, start-up (~15 min)
@@ -82,7 +82,7 @@ det-check:      # do two fixed-seed runs match in deterministic mode? (~3 min)
 report:         # fill docs/results/$(REPORT).md and its chart from the newest results
 	uv run --frozen python bench/report.py --name $(REPORT)
 
-baseline: env bench bench-stages micro reference report det-check  # all of Section 1 (~30 min)
+baseline: env bench bench-stages micro reference report det-check  # all of Part 0 (~30 min)
 
 nsys: CAP = 4100
 nsys:           # Nsight Systems timeline of 2,000 steady moves in results/nsys/ (needs nsys)

@@ -2,13 +2,15 @@
 
 Course project for CMPE 214 (GPU Architecture & Programming), SJSU, Fall 2026.
 
-We make the StochasticGoose ARC-AGI-3 agent faster without changing what it
-learns, by rewriting only its data-handling hot spots as our own CUDA kernels.
-Every reported number comes from one RTX 5090. Code can be written and tested
-on any NVIDIA GPU, including Colab.
+The goal is to show the StochasticGoose ARC-AGI-3 agent running faster mainly
+through better use of the GPU, with ideas from the class: our own CUDA kernels
+on the agent's data path, and GPU settings for the CNN math, which stays in
+PyTorch. Each improvement sits behind its own switch, off by default. Every
+reported number comes from one RTX 5090. Code can be written and tested on any
+NVIDIA GPU, including Colab.
 
-- **Plan:** [docs/plan.md](docs/plan.md) (snapshot of the living plan doc)
-- **How we work:** [CONTRIBUTING.md](CONTRIBUTING.md) (branches, switches, pull requests)
+- **Plan:** [docs/plan.md](docs/plan.md) (the parts, their order and how each one is checked)
+- **How we work:** [CONTRIBUTING.md](CONTRIBUTING.md) (branches, switches, merging)
 - **Who did what:** [docs/contributions.md](docs/contributions.md)
 
 ## Where the code comes from
@@ -107,7 +109,7 @@ Colab numbers are for development only; reported numbers come from the 5090.
 | `make smoke` | Baseline agent, one game, offline, logging off; prints the steady moves per second |
 | `make random-floor` | The same loop with a no-model random agent: the game engine's own speed |
 | `make test` | Plumbing checks on a fake game; no game files needed |
-| `make baseline` | All of Section 1 in one go (about 30 min on the 5090), then `make report` |
+| `make baseline` | All of Part 0, the baseline measurements, in one go (about 30 min on the 5090), then `make report` |
 | `make bench` | 5 fresh 20,000-move runs: steady speed and start-up time, median and range |
 | `make bench-stages` | One profiled run: where each move's time goes, stage by stage |
 | `make micro` | Microbenchmarks for the metric rows (copies, one-hot, sampling, hashing...) |
@@ -121,12 +123,12 @@ Colab numbers are for development only; reported numbers come from the 5090.
 
 ## Test conditions for every timed run
 
-From plan Section 1.2: one game (ls20, which never levels up, so the model and
+The plan's fixed test: one game (ls20, which never levels up, so the model and
 buffer are never reset mid-run), one seed, a fixed move count, logging and
 pictures off (`EVAL_LOG_METRICS=0 EVAL_LOG_TRANSITIONS=0 EVAL_SAVE_VIS=0`) and
 games loaded offline. `make smoke` sets all of these.
 
-## Measuring (plan Section 1)
+## Measuring
 
 Speed has two parts. The first moves of every run are slower while
 `torch.compile` and cuDNN set up: about 3 s extra on the 5090 once their caches
@@ -146,24 +148,28 @@ switches off they do nothing.
 
 `make bench`, `make micro` and `make bench-stages` label their output
 `baseline` when no `OPT_*` switch is on, and after the switches otherwise
-(e.g. `OPT_GPU_EXPAND=1 make bench` is labelled `gpu_expand`). Outputs go to
+(e.g. `OPT_GPU_PICK=1 make bench` is labelled `gpu_pick`). Outputs go to
 `results/bench/`; `make report` turns the newest `baseline` ones into
 `docs/results/baseline-v0.md`, which is committed.
 
-For the timeline: install Nsight Systems inside WSL2 (it comes with the CUDA
-toolkit), run `make nsys`, then open `results/nsys/ls20-baseline-v0.nsys-rep`
-in the Nsight Systems app on Windows.
+For the optional timeline picture, `make nsys` needs Nsight Systems (`nsys`)
+inside WSL2. `make toolchain` does not install it; it comes with the full CUDA
+toolkit. Run `make nsys`, then open `results/nsys/ls20-baseline-v0.nsys-rep` in
+the Nsight Systems app on Windows.
 
 ## Branches and switches
 
 - `main` always runs, and with every `OPT_*` switch off it behaves exactly like `baseline-v0`.
-- One branch per attempt, named after its plan section, e.g. `opt/s5-gpu-pick`.
-- Each optimization gets one `OPT_*` environment switch, off by default, with a
-  fallback to the original Python path.
-- A branch merges into `main` through a pull request once its correctness check
-  passes, with before/after numbers from the 5090.
+- One branch per part, named after it, e.g. `opt/a-gpu-pick`.
+- Each part sits behind its own `OPT_*` environment switch (D has four, one per
+  setting), off by default, with its code in its own file under `opt/`. With a
+  switch off, the original code path runs.
+- A part's branch merges into `main` once `make test` passes, with one
+  before-and-after line from the 5090. A part's number counts only after its
+  check passes.
 
-Details and the full branch list are in [CONTRIBUTING.md](CONTRIBUTING.md).
+The list of parts with their branches and switches is in
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Layout
 
@@ -175,12 +181,12 @@ eval_common.py, utils.py  seeding, move cap, logging switches, output folders
 ARC-AGI-3-Agents/         vendored harness types (MIT)
 kernels/                  our CUDA kernels and their Makefile; builds libgoose.so
 goose_cuda.py             loads libgoose.so with ctypes: one Python function per kernel
-prof.py, bench_summary.py stage timers; start-up vs steady speed (Section 1)
-bench/                    benchmarks, reference capture, report (Section 1)
+prof.py, bench_summary.py stage timers; start-up vs steady speed (Part 0)
+bench/                    Part 0 benchmarks, reference capture, report; build check; first look at D
 tools/                    game download, environment report, CUDA compiler download
 tests/                    pytest checks; tests/reference/ holds the saved references
 notebooks/                Colab setup
-docs/                     plan snapshot, contribution log, kept results
+docs/                     the plan, contribution log, kept results
 games.txt                 the games this project uses
 ```
 
