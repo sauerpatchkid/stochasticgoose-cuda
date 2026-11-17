@@ -15,7 +15,9 @@ after it passes its check.
   |---|---|---|
   | Part 0. Baseline | `infra/s1-timers` | none |
   | Setup: compiler, build check, first look at D | `infra/setup` | none |
-  | Part 1. Our CUDA kernels `expand` and `pick` | `infra/part1-kernels` | none: the agent is unchanged |
+  | Starter for the two kernel lanes: stubs, tests, Colab notebook | `infra/team-starter` | none |
+  | Part 1. Our CUDA kernel `expand`, plain version | `infra/part1-expand` | none: the agent is unchanged |
+  | Part 1. Our CUDA kernel `pick`, plain version | `infra/part1-pick` | none: the agent is unchanged |
   | A. GPU move pick | `opt/a-gpu-pick` | `OPT_GPU_PICK` |
   | B. Compact screens | `opt/b-compact-screens` | `OPT_COMPACT_SCREENS` |
   | D. Training-math settings | `opt/d-train-math` | `OPT_CUDNN_BENCHMARK`, `OPT_FUSED_ADAM`, `OPT_CHANNELS_LAST`, `OPT_BF16` |
@@ -42,7 +44,27 @@ git switch -c opt/a-gpu-pick
 ```
 
 Before merging, bring in what others merged:
-`git fetch origin && git rebase origin/main`.
+`git fetch origin && git merge origin/main`. (The Colab notebook has a cell for
+it.) Each lane edits its own files, so this merge should never conflict; if it
+does, run `git merge --abort` and ask.
+
+## The two kernel lanes
+
+Each kernel has one owner, who takes it from the plain version (Part 1) through
+the part of the agent that uses it (A or B) to the tuned version (E).
+[docs/kernels.md](docs/kernels.md) is the walk-through.
+
+| Lane | Files it owns | Check |
+|---|---|---|
+| expand | `kernels/expand.cu`, later `opt/compact_screens.py` | `make test-expand` |
+| pick | `kernels/pick.cu`, later `opt/gpu_pick.py` | `make test-pick` |
+
+`kernels/goose.h`, `goose_cuda.py` and the tests are shared between the lanes
+and the agent: talk to Matt before changing one. The kernels can be written
+and checked on any NVIDIA GPU, including a Colab T4, because the tests compare
+them with saved data and not with a machine. Timing is different: only the
+RTX 5090 produces numbers for the report, so when a lane's tests pass, its
+owner pushes the branch and Matt runs it there.
 
 ## Switches
 
@@ -85,7 +107,10 @@ Numbers from Colab or other GPUs are fine for development but stay out of the
 results tables.
 
 Setup and measurement branches (`infra/...`) add no switch and leave the agent
-unchanged. They are fast-forwarded into `main` once `make test` passes.
+unchanged. They are fast-forwarded into `main` once `make test` passes. A
+kernel lane's `infra/part1-...` branch comes in through a pull request: its
+owner's `make test-expand` or `make test-pick` passes on their GPU, then Matt
+runs `make test` on the 5090.
 
 ## Results
 

@@ -14,8 +14,19 @@ REPORT ?= baseline-v0
 RUN_ENV = PYTHONHASHSEED=0 EVAL_SEED=$(SEED) EVAL_MAX_ACTIONS=$(CAP) \
           EVAL_LOG_METRICS=0 EVAL_LOG_TRANSITIONS=0 EVAL_SAVE_VIS=0
 
-.PHONY: setup env toolchain kernels build-check d-first-look games game-versions smoke \
-        random-floor test clean bench bench-stages micro reference det-check report baseline nsys
+# Plots are only ever saved to files, so matplotlib needs no screen. Saying so
+# here also keeps a notebook's own setting from breaking these commands: a
+# Jupyter or Colab kernel exports MPLBACKEND for inline plots, this environment
+# cannot load that backend, and the game toolkit imports matplotlib.
+export MPLBACKEND := Agg
+
+# The project runs in its own environment (.venv). A PYTHONPATH inherited from
+# the caller, which a notebook may set, could put other packages in front of it.
+unexport PYTHONPATH
+
+.PHONY: setup env toolchain kernels build-check ready test-expand test-pick d-first-look \
+        games game-versions smoke random-floor test clean bench bench-stages micro reference \
+        det-check report baseline nsys
 
 setup:          # create .venv with the pinned versions (Python 3.12)
 	uv sync --frozen
@@ -33,11 +44,22 @@ toolchain:      # put the CUDA 12.8 compiler (nvcc) in .toolchain/: no sudo, 87 
 CUDA_HOME ?= $(firstword $(wildcard .toolchain/cuda-12.8 /usr/local/cuda-12.8 /usr/local/cuda) \
                          $(patsubst %/bin/nvcc,%,$(shell command -v nvcc 2>/dev/null)))
 
-kernels:        # compile kernels/ into kernels/libgoose.so with nvcc (ARCH=sm_75 for another GPU)
+kernels:        # compile kernels/ into kernels/libgoose.so with nvcc, for this machine's GPU
 	$(MAKE) -C kernels CUDA_HOME="$(abspath $(CUDA_HOME))"
 
 build-check: kernels  # run the check kernels next to a running agent; time one kernel call
 	uv run --frozen python bench/build_check.py
+
+ready: kernels        # is this machine ready to work on the kernels? GPU, compiler, library, each kernel
+	uv run --frozen python tools/ready.py
+
+# Part 1 and E: one kernel against the saved references (needs a GPU). -rs lists
+# what was skipped and why, e.g. a version that is still its starter stub.
+test-expand: kernels  # is the expand kernel right yet?
+	uv run --frozen pytest -q -rs tests/test_expand.py
+
+test-pick: kernels    # is the pick kernel right yet?
+	uv run --frozen pytest -q -rs tests/test_pick.py
 
 # --- D, the training-math settings: a first look, with no change to the agent ---
 d-first-look:   # time the training step and the guess with each setting on, alone and together

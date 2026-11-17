@@ -10,6 +10,7 @@ reported number comes from one RTX 5090. Code can be written and tested on any
 NVIDIA GPU, including Colab.
 
 - **Plan:** [docs/plan.md](docs/plan.md) (the parts, their order and how each one is checked)
+- **The two kernels:** [docs/kernels.md](docs/kernels.md) (what `expand` and `pick` must do, and how to work on one from Colab)
 - **How we work:** [CONTRIBUTING.md](CONTRIBUTING.md) (branches, switches, merging)
 - **Who did what:** [docs/contributions.md](docs/contributions.md)
 
@@ -67,8 +68,9 @@ libraries that run GPU code but not the compiler, so get it in one of two ways:
   display driver: the Windows driver already serves WSL2.
 
 Either way nvcc must match PyTorch's CUDA version (12.8 here). `make env` shows
-which nvcc it found and warns if the versions differ. Colab ships its own CUDA
-toolkit; the notebook checks its version.
+which nvcc it found and warns if the versions differ. Colab ships a CUDA toolkit
+of its own, in whatever version Colab is on, so the notebook runs
+`make toolchain` there too.
 
 ### Our kernels
 
@@ -79,20 +81,39 @@ owns and nothing is copied. The library carries no CUDA runtime of its own
 (`--cudart shared`): it uses the one PyTorch has loaded, and its kernels run in
 PyTorch's CUDA context on its default stream, in order with PyTorch's own work.
 
-The library is built for the RTX 5090 (`sm_120`). For another GPU pass its
-architecture, e.g. `make kernels ARCH=sm_75` on a Colab T4.
+The library is built for the GPU of the machine it is built on: `sm_120` on the
+RTX 5090, `sm_75` on a Colab T4. The build asks `nvidia-smi` which one that is;
+`make kernels ARCH=sm_75` chooses by hand.
 
-`make build-check` shows the path works on your machine: it runs a kernel on
-PyTorch tensors, keeps doing so next to a running agent, and times what one
-kernel call costs from Python.
+`make ready` tells you whether a machine can work on the kernels: it builds the
+library, checks the GPU, the compiler and a check kernel, says where each of our
+kernels stands, and ends with `READY` or `NOT READY`.
+
+`make build-check` goes further: it runs a kernel on PyTorch tensors, keeps
+doing so next to a running agent, and times what one kernel call costs from
+Python.
+
+The two kernels of the project are `expand` (`kernels/expand.cu`) and `pick`
+(`kernels/pick.cu`). Their contracts are in `kernels/goose.h`, and each has a
+plain and a tuned version. Both files start as stubs that compile and return
+"not written yet". `make test-expand` and `make test-pick` check a kernel
+against the saved references on any NVIDIA GPU; a version that is still a stub
+is skipped. [docs/kernels.md](docs/kernels.md) is the walk-through.
 
 ## Setup: Google Colab
 
 Open [notebooks/colab_setup.ipynb](notebooks/colab_setup.ipynb) in Colab and
-choose a GPU runtime. Cloning this private repo needs a GitHub personal access
-token, saved in Colab's Secrets panel as `GH_TOKEN`. The notebook installs the
-same pinned environment, runs the baseline and shows how to push a branch.
-Colab numbers are for development only; reported numbers come from the 5090.
+choose a T4 GPU runtime. Cloning this private repo needs a GitHub personal
+access token, saved in Colab's Secrets panel as `GH_TOKEN`. It has to be a
+**classic** token with the **repo** scope: GitHub does not let a fine-grained
+token push to a repo in someone else's account, even for a collaborator.
+
+*Runtime → Run all* clones the repo, installs the same pinned environment and
+the CUDA compiler, builds the kernels for the T4, runs the tests and ends with
+`READY` or `NOT READY`. The cells after that are for working: switch to your
+branch, build and test your kernel, commit and push. Colab wipes the machine
+when the runtime disconnects, so push before you stop. Colab numbers are for
+development only; reported numbers come from the 5090.
 
 ## Commands
 
@@ -101,7 +122,9 @@ Colab numbers are for development only; reported numbers come from the 5090.
 | `make setup` | Create `.venv` with the pinned versions |
 | `make env` | Record GPU, driver, CUDA, PyTorch and package versions in `results/env.json` |
 | `make toolchain` | Put the CUDA 12.8 compiler (`nvcc`) in `.toolchain/`: no sudo, 87 MB download |
-| `make kernels` | Compile `kernels/` into `kernels/libgoose.so` with nvcc (`ARCH=sm_75` for another GPU) |
+| `make kernels` | Compile `kernels/` into `kernels/libgoose.so` with nvcc, for this machine's GPU |
+| `make ready` | Is this machine ready to work on the kernels? GPU, compiler, library, each kernel's state |
+| `make test-expand`, `make test-pick` | One kernel against the saved references (needs a GPU) |
 | `make build-check` | Run the check kernels on PyTorch tensors and next to a running agent; time one kernel call |
 | `make d-first-look` | Time the training step and the guess with each training-math setting on, alone and together; the agent is not changed |
 | `make games` | Download the games in `games.txt` into `environment_files/` (once) |
@@ -179,14 +202,14 @@ run_local.py              game loop against the in-process arc-agi engine
 random_agent.py           no-model agent: times the game loop alone
 eval_common.py, utils.py  seeding, move cap, logging switches, output folders
 ARC-AGI-3-Agents/         vendored harness types (MIT)
-kernels/                  our CUDA kernels and their Makefile; builds libgoose.so
+kernels/                  our CUDA kernels (expand.cu, pick.cu, check.cu) and their Makefile; builds libgoose.so
 goose_cuda.py             loads libgoose.so with ctypes: one Python function per kernel
 prof.py, bench_summary.py stage timers; start-up vs steady speed (Part 0)
 bench/                    Part 0 benchmarks, reference capture, report; build check; first look at D
-tools/                    game download, environment report, CUDA compiler download
+tools/                    game download, environment report, CUDA compiler download, `make ready`
 tests/                    pytest checks; tests/reference/ holds the saved references
-notebooks/                Colab setup
-docs/                     the plan, contribution log, kept results
+notebooks/                Colab: setup in one Run all, then cells to work on a branch
+docs/                     the plan, the two kernels, contribution log, kept results
 games.txt                 the games this project uses
 ```
 

@@ -12,3 +12,4 @@ whenever you build, measure or write something, in the same branch as the work.
 | 2026-11-14 | Matt | Setup | Build path for our kernels: `kernels/` to `libgoose.so` to `goose_cuda.py`; build check and the cost of one kernel call (`make build-check`) | `infra/setup` |
 | 2026-11-14 | Matt | Setup | First look at the training-math settings: training step and guess timed with each one on (`make d-first-look`) | `infra/setup` |
 | 2026-11-14 | Matt | Setup | Docs moved to the Nov 14 plan: parts instead of sections, D before Part 1; the Oct 28 plan kept as `docs/plan-2026-10-28.md` | `infra/setup` |
+| 2026-11-17 | Matt | Part 1 | Starter for the two kernel lanes: contracts for `expand` and `pick` in `kernels/goose.h`, stub files, Python wrappers, tests against the saved references (`make test-expand`, `make test-pick`), `make ready`, a build that picks this machine's GPU, and the Colab notebook rebuilt around one Run all | `infra/team-starter` |

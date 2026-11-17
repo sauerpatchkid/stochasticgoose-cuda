@@ -16,6 +16,9 @@ os.environ["EVAL_LOG_TRANSITIONS"] = "0"
 os.environ["EVAL_SAVE_VIS"] = "0"
 for name in ("PROF_STAGES", "PROF_NVTX"):
     os.environ.pop(name, None)
+# A notebook kernel exports MPLBACKEND for inline plots. This environment cannot
+# load that backend, and the game toolkit imports matplotlib, so name one it can.
+os.environ["MPLBACKEND"] = "Agg"
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))

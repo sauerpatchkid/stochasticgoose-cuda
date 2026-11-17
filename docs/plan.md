@@ -118,7 +118,12 @@ can check A.
 ## How each part is checked
 
 - **Exact match with the saved references** (`tests/reference/baseline_v0.npz`):
-  the kernels, plain and tuned.
+  the kernels, plain and tuned (`make test-expand`, `make test-pick`). `expand`
+  must give the saved layers value for value. `pick` must choose the move the
+  rule chooses for every random number tried on the saved score lists. Where a
+  random number points within a billionth of the border between two moves,
+  either of the two counts, because two correct kernels may add the weights in
+  a different order.
 - **Saved 2,000-move trace** (`tests/reference/det_ls20_2000.npz`): parts that
   must not change a single move, such as A and B.
 - **Level check**: levels completed across seeds, compared with the baseline.

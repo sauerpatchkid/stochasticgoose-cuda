@@ -3,6 +3,8 @@
 The kernel tests need the library (`make kernels`) and a GPU, and are skipped
 without them, so `make test` still runs on a machine that has neither.
 """
+import ctypes
+import re
 import shutil
 import subprocess
 import sys
@@ -30,9 +32,50 @@ def test_missing_library_says_how_to_build_it(monkeypatch, tmp_path):
         goose_cuda.load()
 
 
+def test_a_library_built_from_other_sources_is_refused(monkeypatch, tmp_path):
+    """An old libgoose.so is refused with advice before any newer function is looked up."""
+    class OldLibrary:   # like ctypes.CDLL: a function it does not have raises AttributeError
+        def __init__(self, path):
+            self.goose_api_version = lambda: goose_cuda.API_VERSION - 1
+
+    old = tmp_path / "libgoose.so"
+    old.write_bytes(b"")
+    monkeypatch.setattr(goose_cuda, "_lib", None)
+    monkeypatch.setenv("GOOSE_LIB", str(old))
+    monkeypatch.setattr(goose_cuda.ctypes, "CDLL", OldLibrary)
+    with pytest.raises(goose_cuda.GooseError, match="built from other sources.*make kernels"):
+        goose_cuda.load()
+
+
 def test_cpu_tensor_is_refused_before_any_kernel_runs():
     with pytest.raises(TypeError, match="on the GPU"):
         goose_cuda.add_one(torch.zeros(4))
+
+
+def test_python_and_the_header_agree():
+    """goose_cuda.py repeats a few numbers from kernels/goose.h: they must stay the same."""
+    header = (ROOT / "kernels" / "goose.h").read_text()
+    defines = dict(re.findall(r"^#define (GOOSE_\w+) \(?(-?\d+)\)?", header, flags=re.M))
+    ours = {"GOOSE_API_VERSION": goose_cuda.API_VERSION, "GOOSE_NOT_WRITTEN": goose_cuda._NOT_WRITTEN,
+            "GOOSE_BAD_ARGUMENT": goose_cuda._BAD_ARGUMENT, "GOOSE_PLAIN": goose_cuda.PLAIN,
+            "GOOSE_TUNED": goose_cuda.TUNED, "GOOSE_SIDE": goose_cuda.SIDE,
+            "GOOSE_COLORS": goose_cuda.COLORS, "GOOSE_BUTTONS": goose_cuda.BUTTONS,
+            "GOOSE_MOVES": goose_cuda.MOVES}
+    assert {name: int(defines[name]) for name in ours} == ours
+
+
+@built
+def test_kernel_entry_points_answer_calls_that_have_no_work():
+    """Each kernel entry point exists in the library and answers a call with no work to do."""
+    lib = goose_cuda.load()
+    assert lib.goose_expand(None, None, 0, goose_cuda.PLAIN) == 0          # no screens: success
+    assert lib.goose_expand(None, None, -1, goose_cuda.PLAIN) == goose_cuda._BAD_ARGUMENT
+    assert lib.goose_expand(None, None, 0, 7) in (0, goose_cuda._BAD_ARGUMENT)
+    move, prob = ctypes.c_int(-1), ctypes.c_float(0.0)
+    answer = (ctypes.byref(move), ctypes.byref(prob))
+    assert lib.goose_pick(None, 0, 0.5, goose_cuda.PLAIN, None, *answer) == goose_cuda._BAD_ARGUMENT
+    assert lib.goose_pick(None, 63, 1.0, goose_cuda.PLAIN, None, *answer) == goose_cuda._BAD_ARGUMENT
+    assert goose_cuda.pick_fallbacks() >= 0
 
 
 @built

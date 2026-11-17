@@ -34,7 +34,11 @@ const char *goose_build_info(void) {
 
 int goose_runtime_version(int *version) { return (int)cudaRuntimeGetVersion(version); }
 
-const char *goose_error_string(int code) { return cudaGetErrorString((cudaError_t)code); }
+const char *goose_error_string(int code) {
+    if (code == GOOSE_NOT_WRITTEN) return "this kernel is not written yet (still the starter stub)";
+    if (code == GOOSE_BAD_ARGUMENT) return "an argument is outside what the function accepts";
+    return cudaGetErrorString((cudaError_t)code);
+}
 
 int goose_wait(void) { return (int)cudaStreamSynchronize(0); }
 
