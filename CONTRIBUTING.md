@@ -16,6 +16,7 @@ after it passes its check.
   | Part 0. Baseline | `infra/s1-timers` | none |
   | Setup: compiler, build check, first look at D | `infra/setup` | none |
   | Starter for the two kernel lanes: stubs, tests, Colab notebook | `infra/team-starter` | none |
+  | First real run on Colab: the fixes it turned up, and the hand-off cell | `infra/colab-first-run` | none |
   | Part 1. Our CUDA kernel `expand`, plain version | `infra/part1-expand` | none: the agent is unchanged |
   | Part 1. Our CUDA kernel `pick`, plain version | `infra/part1-pick` | none: the agent is unchanged |
   | A. GPU move pick | `opt/a-gpu-pick` | `OPT_GPU_PICK` |

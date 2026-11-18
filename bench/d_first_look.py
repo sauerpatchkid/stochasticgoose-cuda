@@ -128,11 +128,13 @@ def one_hot_screens(n, generator):
     return F.one_hot(colors, 16).permute(0, 3, 1, 2).float().contiguous()
 
 
-def run_variant(name, quick=False, min_time=2.0):
-    """Build, warm up and time one variant in this process. Returns a dict of numbers."""
+def run_variant(name, quick=False, min_time=2.0, device=None):
+    """Build, warm up and time one variant in this process. Returns a dict of numbers.
+
+    It runs on the GPU when there is one, otherwise on the CPU. A test can name "cpu"."""
     settings = VARIANTS[name][1]
-    cuda = torch.cuda.is_available()
-    dev = torch.device("cuda" if cuda else "cpu")
+    dev = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
+    cuda = dev.type == "cuda"
     batch, warmup = (4, 3) if quick else (64, 30)
     min_time = 0.02 if quick else min_time
     saved_benchmark = torch.backends.cudnn.benchmark
@@ -165,8 +167,15 @@ def run_variant(name, quick=False, min_time=2.0):
 
         train, train_iqr = timed("train_step(model, optimizer, states, action_indices, rewards, "
                                  "settings, dev)")
+        # The Adam update is timed last, on the gradients of that last training step. They are
+        # outputs of the compiled model, which reuses their memory on its next run: once the
+        # guess has run, PyTorch may refuse to read them ("accessing tensor output of
+        # CUDAGraphs that has been overwritten"). So the optimizer gets its own copies now.
+        for p in model.parameters():
+            if p.grad is not None:
+                p.grad = p.grad.clone()
         one_guess, guess_iqr = timed("guess(model, screen, settings, dev)")
-        adam, _ = timed("optimizer.step()")   # the gradients of the last step are still there
+        adam, _ = timed("optimizer.step()")   # on the copies made above
         return {
             "variant": name, "settings": "+".join(settings) or "none",
             "train_ms": round(train * 1e3, 4), "train_iqr_ms": round(train_iqr * 1e3, 4),

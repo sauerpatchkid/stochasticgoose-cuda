@@ -40,6 +40,43 @@ def test_script_runs_in_quick_mode(monkeypatch, tmp_path):
     assert len(list(tmp_path.glob("dlook_*.csv"))) == 1
 
 
+def test_adam_timing_does_not_read_the_last_gradients_late(monkeypatch):
+    """Once the guess has run, the last training step's gradients must not be read any more.
+
+    The compiled model hands out its gradients in memory that it reuses on its next run. On a
+    GPU, PyTorch can then refuse to read them ("accessing tensor output of CUDAGraphs that has
+    been overwritten"): a Colab T4 did, on Nov 18, when the Adam update was timed after the
+    guess. Here every guess spoils the gradients of the training step before it, the way a
+    later run of the compiled model may. The model is put on the CPU, where nothing is
+    compiled, so this checks the script's own order on any machine."""
+    seen = {}
+    build_model, train_step, guess = dlook.build_model, dlook.train_step, dlook.guess
+
+    def remembering_build(settings, dev):
+        seen["model"], optimizer = build_model(settings, dev)
+        return seen["model"], optimizer
+
+    def remembering_train_step(model, *args):
+        loss = train_step(model, *args)
+        seen["gradients"] = [p.grad for p in model.parameters() if p.grad is not None]
+        return loss
+
+    def spoiling_guess(*args):
+        scores = guess(*args)
+        with torch.no_grad():
+            for gradient in seen["gradients"]:
+                gradient.fill_(float("nan"))
+        return scores
+
+    monkeypatch.setattr(dlook, "build_model", remembering_build)
+    monkeypatch.setattr(dlook, "train_step", remembering_train_step)
+    monkeypatch.setattr(dlook, "guess", spoiling_guess)
+    row = dlook.run_variant("baseline", quick=True, device="cpu")
+    assert row["gpu"] == "cpu" and row["adam_ms"] > 0
+    assert seen["gradients"] and all(torch.isnan(g).all() for g in seen["gradients"])
+    assert all(torch.isfinite(p).all() for p in seen["model"].parameters())   # Adam read good numbers
+
+
 def test_unknown_variant_is_refused():
     try:
         dlook.main(["--variants", "nonsense"])
