@@ -2,8 +2,8 @@
 
 The rules come from the plan's ground rules ([docs/plan.md](docs/plan.md)): GPU
 parts first and extras last, one switch and one file per part, every reported
-number from the same test on the same machine, and a part's number counts only
-after it passes its check.
+number from the same test on a Colab T4 and compared only inside one session,
+and a part's number counts only after it passes its check.
 
 ## Branches
 
@@ -19,11 +19,12 @@ after it passes its check.
   | First real run on Colab: the fixes it turned up, and the hand-off cell | `infra/colab-first-run` | none |
   | The baseline on a T4: `make baseline-t4` and the notebook cell that measures it | `infra/t4-baseline` | none |
   | Work cells for any part, and measuring a part off against on: `make measure-part` and its notebook cell | `infra/partner-cells` | none |
+  | The docs for Colab only: README, CONTRIBUTING, the plan, the kernels guide | `infra/colab-docs` | none |
   | Part 1. Our CUDA kernel `expand`, plain version | `infra/part1-expand` | none: the agent is unchanged |
   | Part 1. Our CUDA kernel `pick`, plain version | `infra/part1-pick` | none: the agent is unchanged |
   | A. GPU move pick | `opt/a-gpu-pick` | `OPT_GPU_PICK` |
   | B. Compact screens | `opt/b-compact-screens` | `OPT_COMPACT_SCREENS` |
-  | D. Training-math settings | `opt/d-train-math` | `OPT_CUDNN_BENCHMARK`, `OPT_FUSED_ADAM`, `OPT_CHANNELS_LAST`, `OPT_BF16` |
+  | D. Training in float16 | `opt/d-train-math` | `OPT_FP16`, `OPT_CHANNELS_LAST`, `OPT_CUDNN_BENCHMARK`, `OPT_FUSED_ADAM` |
   | E. Tuned kernels | `opt/e-tuned-kernels` | not named yet |
   | I. Train-ahead on a second stream (stretch) | `opt/i-train-ahead` | `OPT_TRAIN_AHEAD` |
   | L1. GPU-resident replay buffer | `opt/l1-gpu-buffer` | `OPT_GPU_BUFFER` |
@@ -39,7 +40,9 @@ after it passes its check.
 - **Attempts that don't pay off stay as branches.** Don't delete them: they
   become the report's "what didn't help".
 
-Start a branch:
+Start a branch: in the Colab notebook, section 4, **Switch to my branch** with
+your branch's name. A branch GitHub does not have yet starts from `main`. The
+same from a terminal:
 
 ```bash
 git switch main && git pull
@@ -63,17 +66,18 @@ the part of the agent that uses it (A or B) to the tuned version (E).
 | pick | `kernels/pick.cu`, later `opt/gpu_pick.py` | `make test-pick` |
 
 `kernels/goose.h`, `goose_cuda.py` and the tests are shared between the lanes
-and the agent: talk to Matt before changing one. The kernels can be written
-and checked on any NVIDIA GPU, including a Colab T4, because the tests compare
-them with saved data and not with a machine. Timing is different: only the
-RTX 5090 produces numbers for the report, so when a lane's tests pass, its
-owner pushes the branch and Matt runs it there.
+and the agent: talk to Matt before changing one. The kernels are written and
+checked on a Colab T4 (the notebook's **Build and check my part**). The tests
+compare them with saved data, not with a machine. When a lane's tests pass, its
+owner saves the branch and opens a pull request.
 
 ## Switches
 
 - Every improvement is one environment variable named `OPT_<NAME>`, off by
   default, e.g. `OPT_GPU_PICK=1`. Read it with
-  `eval_common.env_flag("OPT_GPU_PICK", False)`.
+  `eval_common.env_flag("OPT_GPU_PICK", False)`, with the switch's full name
+  written out: `make measure-part` checks that some code names the switch
+  before it starts measuring.
 - A part's code lives in its own file under `opt/`, e.g. `opt/gpu_pick.py`.
 - With a switch off, the code path is exactly the original one.
 - If a switch needs our kernels and `kernels/libgoose.so` is missing or will
@@ -89,6 +93,15 @@ Switches that exist in `main`:
 |---|---|---|
 | (none yet) | | |
 
+## Measuring a part
+
+Every number in the report comes from a Colab T4, measured the agreed way
+([docs/plan.md](docs/plan.md), "How results are measured"). The notebook's
+section 5, **Measure my part**, does it for one session in about 50 minutes:
+`make measure-part SWITCH=OPT_...`. It commits the record
+`docs/results/<switch>.md` to your branch and pushes it. Measure in three
+sessions on different days; the record says when the result counts.
+
 ## Merging into `main`
 
 A part's branch (`opt/...`) merges through a pull request. Copy this checklist
@@ -98,32 +111,36 @@ into its description:
 - [ ] One part, its switch off by default, its code in its own file
 - [ ] `make test` passes
 - [ ] The part's check and its result: exact match with the saved references /
-      saved 2,000-move trace / level check (if a level check is still running,
-      say so)
-- [ ] One before-and-after line from the 5090: the command and both numbers
+      move for move / level check (if a check is still running or not built
+      yet, say so)
+- [ ] A link to the part's record, docs/results/<switch>.md on the branch, and
+      what it says under "Does it count?"
 - [ ] docs/contributions.md updated
 ```
 
-The report's final numbers come from one ladder run after the code freeze, so a
-merge needs only the one line. Only numbers from the RTX 5090 are reported.
-Numbers from Colab or other GPUs are fine for development but stay out of the
-results tables.
+The report's final numbers come from the ladder after the code freeze: each
+switch alone, then together, as off/on pairs in at least two sessions. A merge
+needs the part's own record. Every reported number comes from a Colab T4; a
+session on another GPU stays in the record but never counts.
 
 Setup and measurement branches (`infra/...`) add no switch and leave the agent
-unchanged. They are fast-forwarded into `main` once `make test` passes. A
-kernel lane's `infra/part1-...` branch comes in through a pull request: its
-owner's `make test-expand` or `make test-pick` passes on their GPU, then Matt
-runs `make test` on the 5090.
+unchanged. They are fast-forwarded into `main` once `make test` passes on
+Colab. A kernel lane's `infra/part1-...` branch comes in through a pull
+request once its owner's `make test-expand` or `make test-pick` passes on a
+Colab T4.
 
 ## Results
 
 `results/` holds raw run output and is ignored by git. Numbers worth keeping
 (a summary CSV, a chart) go in `docs/results/` and are committed with the
 branch that produced them, together with that run's `results/env.json`.
+`make baseline-t4` and `make measure-part` do this themselves: each session
+gets its own folder of raw files, and the record has one row per session.
 
 ## Commits
 
-- Commit under your own name and the email on your GitHub account
-  (`git config user.name`, `git config user.email`). The professor grades
-  individual contributions, and commit history is part of the evidence.
+- Commit under your own name and the email on your GitHub account. In Colab,
+  type them into the notebook's first code cell: its save and measuring cells
+  commit under them. The professor grades individual contributions, and commit
+  history is part of the evidence.
 - Never commit `.env`, API keys or GitHub tokens.

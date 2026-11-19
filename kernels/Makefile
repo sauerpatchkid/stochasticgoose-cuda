@@ -13,7 +13,7 @@ NVCC := $(CUDA_HOME)/bin/nvcc
 
 # The GPU the kernels are compiled for. By default it is this machine's GPU, as
 # nvidia-smi reports its compute capability: 7.5 gives sm_75 (Colab's T4) and
-# 12.0 gives sm_120 (the RTX 5090, where every reported number comes from).
+# 12.0 gives sm_120 (an RTX 5090). Every reported number comes from the T4.
 # With no GPU, or no nvidia-smi, it is sm_120.
 GPU_CAP := $(shell nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>/dev/null \
              | grep -E '^ *[0-9]+\.[0-9] *$$' | head -n 1 | tr -d ' .')

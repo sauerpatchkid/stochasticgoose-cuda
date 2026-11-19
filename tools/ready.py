@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Is this machine ready to work on the kernels?        make ready
 
-Run it on any machine with an NVIDIA GPU: the RTX 5090, or a Colab T4. It checks
+Run it on a Colab T4, or on any other machine with an NVIDIA GPU. It checks
 that
   1. PyTorch sees the GPU, and this PyTorch build can run on it;
   2. the CUDA compiler (nvcc) belongs to the same CUDA version as PyTorch;

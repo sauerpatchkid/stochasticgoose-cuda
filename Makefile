@@ -84,12 +84,14 @@ clean:          # delete run outputs (keeps results/env.json)
 	rm -rf results/runs
 
 # --- Part 0: measure the baseline (see README "Measuring") -------------------
-# Every timed number comes from the RTX 5090; each output records its GPU.
+# These are Part 0's first tools, run on the RTX 5090 on Nov 2. They work on any
+# GPU and every output records its GPU. On Colab the baseline is `make
+# baseline-t4` and a part is `make measure-part` (both below).
 
-bench:          # 5 fresh 20,000-move runs of the fixed test: steady speed, start-up (~15 min)
+bench:          # 5 fresh 20,000-move runs of the fixed test: steady speed, start-up (~90 min on a T4)
 	uv run --frozen python bench/e2e.py
 
-bench-stages:   # one profiled 20,000-move run: where each move's time goes (~4 min)
+bench-stages:   # one profiled 20,000-move run: where each move's time goes (~18 min on a T4)
 	uv run --frozen python bench/e2e.py --repeats 1 --stages
 
 micro:          # microbenchmarks for the metric rows (~2 min)
@@ -104,7 +106,7 @@ det-check:      # do two fixed-seed runs match in deterministic mode? (~3 min)
 report:         # fill docs/results/$(REPORT).md and its chart from the newest results
 	uv run --frozen python bench/report.py --name $(REPORT)
 
-baseline: env bench bench-stages micro reference report det-check  # all of Part 0 (~30 min)
+baseline: env bench bench-stages micro reference report det-check  # Part 0's first set (RTX 5090, Nov 2)
 
 # --- The baseline on a Colab T4 (docs/results/baseline-t4.md) ----------------
 # The fixed test the agreed way, inside one session: one throwaway run that is not

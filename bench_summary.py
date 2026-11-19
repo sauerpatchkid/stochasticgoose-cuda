@@ -1,8 +1,9 @@
 """bench_summary.py: start-up vs steady-state speed for run_local.py (plan Section 1).
 
 The first moves of every run are slow while torch.compile builds its CUDA graphs
-and cuDNN picks its algorithms: about 3 s extra on the 5090 with warm caches,
-over 30 s on the first run after an install. So a run's speed is split in two:
+and cuDNN picks its algorithms: about 8 s extra on a Colab T4 (3 s on the RTX
+5090) with warm caches, and longer on the first run after an install. So a run's
+speed is split in two:
 
   start-up   the first PROF_WARMUP moves (default 2000); `one_time_s` is how much
              longer they took than the same moves at steady speed

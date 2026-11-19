@@ -21,7 +21,7 @@ so less data has to travel between the CPU and the GPU on every move.
 Each kernel has a contract in [`kernels/goose.h`](../kernels/goose.h) and a
 test file that checks it against data saved from the baseline agent
 (`tests/reference/baseline_v0.npz`). The data is the same on every machine, so
-a kernel that passes on a Colab T4 is right on the RTX 5090 too.
+the tests do not depend on which GPU runs them: you work on a Colab T4.
 
 ```bash
 make test-pick        # or: make test-expand
@@ -85,7 +85,8 @@ colour number above 15, which must set no layer.
   for the total, once to find the move.
 - **Why it matters:** today this step runs about a dozen small PyTorch
   operations, copies two 16 KB score lists to the CPU and picks with NumPy:
-  692 µs per move on the RTX 5090. One kernel call returns 8 bytes.
+  about 0.75 ms per move on a Colab T4, 1.4% of a move. One kernel call
+  returns 8 bytes.
 - **Class ideas you will present:** fewer host-device transfers; in the tuned
   version, the scan pattern with shared memory and barriers.
 
@@ -109,7 +110,8 @@ first cell lists the one-time steps (a T4 runtime and a GitHub token). Then:
 1. **Runtime → Run all.** It clones the repo, installs the pinned environment
    and the CUDA compiler, builds the kernels for the T4 and runs the tests. It
    must end with `READY` and no failed test.
-2. **Switch to my branch** (section 4 of the notebook), once per session.
+2. **Switch to my branch** (section 4 of the notebook), once per session:
+   choose `infra/part1-pick` or `infra/part1-expand`.
 3. **Edit your file** in Colab's file browser and save it.
 4. **Build and check my part**, with the check `make test-pick` or `make test-expand`.
    Repeat 3 and 4.
@@ -152,9 +154,10 @@ Your file is a working stub: it compiles, and its function returns
 - **Commit under your own name and GitHub email.** Prof. Wang checks each
   member's contribution, and the commits under your name are how the repo
   shows yours.
-- **Colab numbers are for development.** Every reported number comes from the
-  RTX 5090: when your tests pass, push, open a pull request, and Matt runs your
-  branch there.
+- **Every number comes from Colab.** When your tests pass, save, open a pull
+  request with the last line `make test-pick` or `make test-expand` printed,
+  and Matt merges it. Timing a kernel with CUDA events, for E's tables, is a
+  piece still to be built.
 - Add a row to [`contributions.md`](contributions.md) in the same branch.
 
 ## When something goes wrong

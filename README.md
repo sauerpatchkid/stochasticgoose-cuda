@@ -5,14 +5,15 @@ Course project for CMPE 214 (GPU Architecture & Programming), SJSU, Fall 2026.
 The goal is to show the StochasticGoose ARC-AGI-3 agent running faster mainly
 through better use of the GPU, with ideas from the class: our own CUDA kernels
 on the agent's data path, and GPU settings for the CNN math, which stays in
-PyTorch. Each improvement sits behind its own switch, off by default. Every
-reported number comes from one RTX 5090. Code can be written and tested on any
-NVIDIA GPU, including Colab.
+PyTorch. Each improvement sits behind its own switch, off by default.
+Everything is built, tested and measured on free Google Colab with a T4 GPU,
+and every reported number comes from there.
 
 - **Plan:** [docs/plan.md](docs/plan.md) (the parts, their order and how each one is checked)
 - **The two kernels:** [docs/kernels.md](docs/kernels.md) (what `expand` and `pick` must do, and how to work on one from Colab)
 - **How we work:** [CONTRIBUTING.md](CONTRIBUTING.md) (branches, switches, merging)
 - **Who did what:** [docs/contributions.md](docs/contributions.md)
+- **Kept results:** [docs/results/](docs/results/README.md) (the T4 baseline, and one record per part)
 
 ## Where the code comes from
 
@@ -33,44 +34,63 @@ NVIDIA GPU, including Colab.
   (MIT); see [that folder's README](ARC-AGI-3-Agents/README.md).
 - The tag **`baseline-v0`** marks the frozen starting point. It never moves.
 
-## Setup: WSL2 or Linux with an NVIDIA GPU
+## Setup: Google Colab
 
-Clone into your Linux home folder (`~`), not under `/mnt/c` or OneDrive: file
-access is much faster there and OneDrive can't corrupt `.git`.
+Open [notebooks/colab_setup.ipynb](notebooks/colab_setup.ipynb) in Colab and
+choose a T4 GPU runtime. Cloning this private repo needs a GitHub personal
+access token, saved in Colab's Secrets panel as `GH_TOKEN`. It has to be a
+**classic** token with the **repo** scope: GitHub does not let a fine-grained
+token push to a repo in someone else's account, even for a collaborator.
 
-1. Install uv if you don't have it: `curl -LsSf https://astral.sh/uv/install.sh | sh`
-2. Clone and install the pinned environment:
-   ```bash
-   cd ~
-   git clone https://github.com/sauerpatchkid/stochasticgoose-cuda.git
-   cd stochasticgoose-cuda
-   make setup     # Python 3.12 environment in .venv, exact pinned versions
-   make env       # prints GPU, driver, CUDA and PyTorch versions; warns on mismatches
-   ```
-3. Download the games once: `make games`. An ARC API key is optional: put
-   `ARC_API_KEY=...` in a `.env` file at the repo root (free at
-   [three.arcprize.org](https://three.arcprize.org)). Without one the toolkit
-   uses an anonymous key.
-4. Run the baseline: `make smoke`. It plays ls20 for 5,000 moves with a fixed
-   seed and logging off, offline, and prints the steady moves per second.
+*Runtime → Run all* clones the repo, installs the pinned environment and the
+CUDA compiler, builds the kernels for the T4, runs the tests and ends with
+`READY` or `NOT READY`. The sections after that:
+
+| Section | What it is for |
+|---|---|
+| 4. Your work | Switch to your part's branch, build and run your part's check, save (commit and push), bring in what others merged into `main` |
+| 5. Measure my part | Your part's switch off against on, the agreed way (`make measure-part`); the record goes to your branch |
+| 6. Measure the T4 baseline | The baseline record, `docs/results/baseline-t4.md` (`make baseline-t4`) |
+| 7. For Matt: hand-off files | Pack a branch from GitHub into a file, or apply a file and push it |
+
+None of their cells does anything until you choose a branch, type a message or
+tick its box. Colab wipes the machine when the runtime disconnects, so save
+before you stop.
+
+## Without Colab
+
+The same commands work on any Linux machine with an NVIDIA GPU, but no number
+for the report comes from one:
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh    # uv, if you don't have it
+git clone https://github.com/sauerpatchkid/stochasticgoose-cuda.git
+cd stochasticgoose-cuda
+make setup       # Python 3.12 environment in .venv, exact pinned versions
+make toolchain   # the CUDA 12.8 compiler, in .toolchain/
+make ready       # builds the kernels for this GPU and checks the machine
+make test
+```
+
+`make games` downloads the games once. An ARC API key is optional: put
+`ARC_API_KEY=...` in a `.env` file at the repo root (free at
+[three.arcprize.org](https://three.arcprize.org)). Without one the toolkit
+uses an anonymous key. `make smoke` then plays ls20 for 5,000 moves with a fixed
+seed and logging off, offline, and prints the steady moves per second.
 
 ### CUDA compiler
 
 Building our kernels needs the CUDA compiler, `nvcc`. PyTorch brings the
-libraries that run GPU code but not the compiler, so get it in one of two ways:
-
-- **`make toolchain`** (what the 5090 machine uses). It downloads NVIDIA's own
-  nvcc 12.8.93 packages (87 MB), checks each against a pinned checksum and
-  unpacks them into `.toolchain/` inside the repo. No sudo, and nothing outside
-  that folder changes; delete the folder to remove it.
-- **Or install the full toolkit system-wide.** In WSL2 that is
-  `cuda-toolkit-12-8` from NVIDIA's WSL-Ubuntu repository, and never a Linux
-  display driver: the Windows driver already serves WSL2.
+libraries that run GPU code but not the compiler. `make toolchain`, which the
+Colab notebook runs, downloads NVIDIA's own nvcc 12.8.93 packages (87 MB),
+checks each against a pinned checksum and unpacks them into `.toolchain/`
+inside the repo. No sudo, and nothing outside that folder changes; delete the
+folder to remove it. A system-wide CUDA 12.8 toolkit works too.
 
 Either way nvcc must match PyTorch's CUDA version (12.8 here). `make env` shows
 which nvcc it found and warns if the versions differ. Colab ships a CUDA toolkit
 of its own, in whatever version Colab is on, so the notebook runs
-`make toolchain` there too.
+`make toolchain` there.
 
 ### Our kernels
 
@@ -81,9 +101,9 @@ owns and nothing is copied. The library carries no CUDA runtime of its own
 (`--cudart shared`): it uses the one PyTorch has loaded, and its kernels run in
 PyTorch's CUDA context on its default stream, in order with PyTorch's own work.
 
-The library is built for the GPU of the machine it is built on: `sm_120` on the
-RTX 5090, `sm_75` on a Colab T4. The build asks `nvidia-smi` which one that is;
-`make kernels ARCH=sm_75` chooses by hand.
+The library is built for the GPU of the machine it is built on: `sm_75` on a
+Colab T4. The build asks `nvidia-smi` which GPU that is; `make kernels
+ARCH=sm_75` chooses by hand.
 
 `make ready` tells you whether a machine can work on the kernels: it builds the
 library, checks the GPU, the compiler and a check kernel, says where each of our
@@ -97,23 +117,8 @@ The two kernels of the project are `expand` (`kernels/expand.cu`) and `pick`
 (`kernels/pick.cu`). Their contracts are in `kernels/goose.h`, and each has a
 plain and a tuned version. Both files start as stubs that compile and return
 "not written yet". `make test-expand` and `make test-pick` check a kernel
-against the saved references on any NVIDIA GPU; a version that is still a stub
-is skipped. [docs/kernels.md](docs/kernels.md) is the walk-through.
-
-## Setup: Google Colab
-
-Open [notebooks/colab_setup.ipynb](notebooks/colab_setup.ipynb) in Colab and
-choose a T4 GPU runtime. Cloning this private repo needs a GitHub personal
-access token, saved in Colab's Secrets panel as `GH_TOKEN`. It has to be a
-**classic** token with the **repo** scope: GitHub does not let a fine-grained
-token push to a repo in someone else's account, even for a collaborator.
-
-*Runtime → Run all* clones the repo, installs the same pinned environment and
-the CUDA compiler, builds the kernels for the T4, runs the tests and ends with
-`READY` or `NOT READY`. The cells after that are for working: switch to your
-branch, build and test your kernel, commit and push. Colab wipes the machine
-when the runtime disconnects, so push before you stop. Colab numbers are for
-development only; reported numbers come from the 5090.
+against the saved references on the T4 (or any NVIDIA GPU); a version that is
+still a stub is skipped. [docs/kernels.md](docs/kernels.md) is the walk-through.
 
 ## Commands
 
@@ -132,16 +137,16 @@ development only; reported numbers come from the 5090.
 | `make smoke` | Baseline agent, one game, offline, logging off; prints the steady moves per second |
 | `make random-floor` | The same loop with a no-model random agent: the game engine's own speed |
 | `make test` | Plumbing checks on a fake game; no game files needed |
-| `make baseline` | All of Part 0, the baseline measurements, in one go (about 30 min on the 5090), then `make report` |
+| `make baseline` | The first Part 0 set, as run on the RTX 5090 on Nov 2 (20,000-move runs), then `make report`. On Colab the baseline is `make baseline-t4` |
 | `make baseline-t4` | The baseline on a T4, the agreed way: a throwaway run, 5 timed runs and 1 profiled run of the fixed test (5,000 moves), then the record `docs/results/baseline-t4.md` (about 35 min) |
 | `make measure-part SWITCH=OPT_...` | One part's switch off against on, the agreed way: a throwaway run, then 4 off/on pairs that take turns at which goes first (`PAIRS=`), and with `STAGES=1` one profiled pair; then the part's record `docs/results/<switch>.md`, one row per session (about 50 min) |
-| `make bench` | 5 fresh 20,000-move runs: steady speed and start-up time, median and range |
+| `make bench` | 5 fresh 20,000-move runs: steady speed and start-up time, median and range (about 90 min on a T4) |
 | `make bench-stages` | One profiled run: where each move's time goes, stage by stage |
 | `make micro` | Microbenchmarks for the metric rows (copies, one-hot, sampling, hashing...) |
 | `make reference` | Save the correctness-check references in `tests/reference/` |
 | `make det-check` | Do two fixed-seed runs match in deterministic mode? |
-| `make report` | Write `docs/results/baseline-v0.md` and its chart from the newest results |
-| `make nsys` | Nsight Systems timeline of 2,000 steady moves (needs `nsys`) |
+| `make report` | Write `docs/results/baseline-v0.md`, the RTX 5090 record of Nov 2, and its chart from the newest results (`REPORT=` names another record) |
+| `make nsys` | Nsight Systems timeline of 2,000 steady moves; needs `nsys`, which Colab does not have |
 
 `smoke` and `random-floor` take `GAME=`, `SEED=` and `CAP=`, e.g.
 `make smoke GAME=ft09 CAP=10000`.
@@ -151,16 +156,41 @@ development only; reported numbers come from the 5090.
 The plan's fixed test: one game (ls20, which never levels up, so the model and
 buffer are never reset mid-run), one seed, a fixed move count, logging and
 pictures off (`EVAL_LOG_METRICS=0 EVAL_LOG_TRANSITIONS=0 EVAL_SAVE_VIS=0`) and
-games loaded offline. `make smoke` sets all of these.
+games loaded offline, on a Colab T4. `make smoke`, `make baseline-t4` and
+`make measure-part` set all of these; the last two use 5,000 moves.
 
 ## Measuring
 
 Speed has two parts. The first moves of every run are slower while
-`torch.compile` and cuDNN set up: about 3 s extra on the 5090 once their caches
-are warm, and over 30 s on the very first run after an install, while the
-caches fill. Every tool reports the **steady speed** (moves per second after
-move 2,000) and the **one-time start-up cost** separately, so a change that
-affects start-up can't hide inside a speed number.
+`torch.compile` and cuDNN set up: about 8 s extra on a Colab T4 (the median of
+the baseline's timed runs), and longer on the very first run after an install,
+while the caches fill. Every tool reports the **steady speed** (moves per second
+after move 2,000) and the **one-time start-up cost** separately, so a change
+that affects start-up can't hide inside a speed number.
+
+### The agreed way, on Colab
+
+- **Inside one session only.** Speeds are compared only within one Colab
+  session (one machine, from start to restart), never across sessions.
+- **A part:** `make measure-part SWITCH=OPT_...`, which the notebook's section 5
+  runs. A throwaway run with the switch off, then 4 off/on pairs that take turns
+  at which goes first, each a fresh process, and one profiled pair (`STAGES=1`)
+  for the time of each stage. Each pair gives one ratio, on over off. The noise
+  floor is the largest ratio between two runs with the same setting in that
+  session. A session shows the part faster when its smallest ratio is above the
+  floor, and slower when its largest is below one over the floor. The result
+  counts once three sessions on different days, measuring the same code, agree.
+  The record `docs/results/<switch>.md` says all of this, session by session.
+- **The switch must be read by name.** Before the first run, `make measure-part`
+  checks that some code outside `tests/`, `bench/`, `tools/`, `docs/` and
+  `notebooks/` names the switch, so a typo cannot pass for "no speed-up". A
+  switch that nothing reads is measured only on purpose, as an A/A check
+  (`AA_CHECK=1`).
+- **The baseline:** `make baseline-t4` (section 6): a throwaway run, five timed
+  runs and one profiled run.
+- **Nothing is lost.** Every row saves the GPU, driver, CPU, RAM, commit,
+  switches and session, and is written as soon as its run finishes. The
+  notebook's cells download a copy and push the record before the session ends.
 
 | Switch | What it does |
 |---|---|
@@ -174,24 +204,22 @@ switches off they do nothing.
 `make bench`, `make micro` and `make bench-stages` label their output
 `baseline` when no `OPT_*` switch is on, and after the switches otherwise
 (e.g. `OPT_GPU_PICK=1 make bench` is labelled `gpu_pick`). Outputs go to
-`results/bench/`; `make report` turns the newest `baseline` ones into
-`docs/results/baseline-v0.md`, which is committed.
+`results/bench/`. `make report` turns the newest `baseline` ones into a record
+(`docs/results/baseline-v0.md` unless `REPORT=` says otherwise).
 
-For the optional timeline picture, `make nsys` needs Nsight Systems (`nsys`)
-inside WSL2. `make toolchain` does not install it; it comes with the full CUDA
-toolkit. Run `make nsys`, then open `results/nsys/ls20-baseline-v0.nsys-rep` in
-the Nsight Systems app on Windows.
+`make nsys` makes a timeline picture with Nsight Systems (`nsys`). Colab does
+not have it, and the plan does not use it.
 
 ## Branches and switches
 
 - `main` always runs, and with every `OPT_*` switch off it behaves exactly like `baseline-v0`.
 - One branch per part, named after it, e.g. `opt/a-gpu-pick`.
-- Each part sits behind its own `OPT_*` environment switch (D has four, one per
+- Each part sits behind its own `OPT_*` environment switch (D has one per
   setting), off by default, with its code in its own file under `opt/`. With a
   switch off, the original code path runs.
-- A part's branch merges into `main` once `make test` passes, with one
-  before-and-after line from the 5090. A part's number counts only after its
-  check passes.
+- A part's branch merges into `main` through a pull request once `make test`
+  and its check pass, with its record from `make measure-part`. A part's number
+  counts only after its check passes.
 
 The list of parts with their branches and switches is in
 [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -207,10 +235,10 @@ ARC-AGI-3-Agents/         vendored harness types (MIT)
 kernels/                  our CUDA kernels (expand.cu, pick.cu, check.cu) and their Makefile; builds libgoose.so
 goose_cuda.py             loads libgoose.so with ctypes: one Python function per kernel
 prof.py, bench_summary.py stage timers; start-up vs steady speed (Part 0)
-bench/                    Part 0 benchmarks, reference capture, report; build check; first look at D
+bench/                    Part 0 benchmarks and records; off/on pairs for a part (pairs.py); reference capture; build check; first look at D
 tools/                    game download, environment report, CUDA compiler download, `make ready`
 tests/                    pytest checks; tests/reference/ holds the saved references
-notebooks/                Colab: setup in one Run all, then cells to work on a branch
+notebooks/                Colab: setup in one Run all, then cells to work on any part, measure it, and pass hand-off files
 docs/                     the plan, the two kernels, contribution log, kept results
 games.txt                 the games this project uses
 ```
