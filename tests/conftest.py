@@ -14,8 +14,10 @@ os.environ["EVAL_SEED"] = "0"
 os.environ["EVAL_LOG_METRICS"] = "0"
 os.environ["EVAL_LOG_TRANSITIONS"] = "0"
 os.environ["EVAL_SAVE_VIS"] = "0"
-for name in ("PROF_STAGES", "PROF_NVTX"):
+for name in ("PROF_STAGES", "PROF_NVTX", "E2E_RUNNER"):
     os.environ.pop(name, None)
+# Tests never start or read this machine's real session (tools/env_report.py).
+os.environ["SG_SESSION"] = "test-session"
 # A notebook kernel exports MPLBACKEND for inline plots. This environment cannot
 # load that backend, and the game toolkit imports matplotlib, so name one it can.
 os.environ["MPLBACKEND"] = "Agg"

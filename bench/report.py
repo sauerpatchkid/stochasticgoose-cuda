@@ -1,27 +1,36 @@
 #!/usr/bin/env python3
-"""Fill the Baseline column (plan Sections 1.6 and 1.7) from the benchmark outputs.
+"""Write a baseline record from the benchmark outputs.
 
-Reads the newest results for a label from results/bench/ (the e2e CSV, the
-profiled stage summary and the micro CSV) plus results/env.json, and writes
+Reads the newest results for a label from results/bench/ (the timed e2e runs,
+the throwaway run, the profiled run and its stage summary, and the micro
+benchmarks if there are any) plus results/env.json. It copies them into a
+folder for their session, docs/results/<name>/<session>/, and writes
 
-  docs/results/<name>.md           metric table, stage breakdown and speedup ceiling
+  docs/results/<name>.md           the steady speed of every session with its
+                                   spread and noise floor; for the newest session
+                                   the machine, each run, where a move's time
+                                   goes and the speed-up ceiling
   docs/results/<name>-stages.png   chart: where one move's time goes
-  docs/results/<name>/             copies of the raw files the numbers came from
 
-    uv run python bench/report.py --name baseline-v0
+    uv run python bench/report.py --name baseline-t4
+
+A session is one machine from start to restart (tools/env_report.py,
+session_id). Speeds from different sessions are never compared, so each
+session gets its own row.
 """
 import argparse
-import sys
 import csv
 import json
 import shutil
 import statistics
+import sys
 from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BENCH = ROOT / "results" / "bench"
 DOCS = ROOT / "docs" / "results"
+ENV_PATH = ROOT / "results" / "env.json"
 sys.path.insert(0, str(ROOT))
 from bench_summary import rel  # noqa: E402
 
@@ -57,21 +66,39 @@ STAGE_TEXT = {
 SCREEN_BYTES = 16 * 64 * 64 * 4            # one expanded screen, float32
 SCORES_BYTES = (5 + 64 * 64) * 4           # one score list, float32
 BYTES_PER_CYCLE = 5 * SCREEN_BYTES * 2 + 64 * SCREEN_BYTES + 64 * 8 + 64 * 4 + 10 * SCORES_BYTES
+NO_SESSION = "no-session"                  # rows written before e2e.py recorded sessions
 
 
-def newest(pattern):
-    files = sorted(BENCH.glob(pattern), key=lambda p: p.stat().st_mtime)
+def newest(pattern, where=None, session=None):
+    """The newest file in `where` matching `pattern`; with `session`, the newest whose rows carry it."""
+    files = sorted((where or BENCH).glob(pattern), key=lambda p: p.stat().st_mtime)
+    if session is not None:
+        files = [p for p in files if session_of(read_rows(p)) == session]
     return files[-1] if files else None
 
 
-def load_e2e(path):
+def read_rows(path):
     with open(path) as f:
-        rows = [r for r in csv.DictReader(f) if r["steady_moves_per_s"]]
-    steady = [float(r["steady_moves_per_s"]) for r in rows]
+        return list(csv.DictReader(f))
+
+
+def session_of(rows):
+    return (rows[0].get("session") or NO_SESSION) if rows else None
+
+
+def steady(rows):
+    return [float(r["steady_moves_per_s"]) for r in rows if r.get("steady_moves_per_s")]
+
+
+def load_e2e(path):
+    rows = [r for r in read_rows(path) if r["steady_moves_per_s"]]
+    speeds = steady(rows)
     return {
-        "n": len(rows), "gpu": rows[0]["gpu"], "commit": rows[0]["git_commit"],
-        "moves": int(rows[0]["moves"]), "game": rows[0]["game"],
-        "steady": statistics.median(steady), "lo": min(steady), "hi": max(steady),
+        "rows": rows, "n": len(rows), "gpu": rows[0]["gpu"], "commit": rows[0]["git_commit"],
+        "moves": int(rows[0]["moves"]), "game": rows[0]["game"], "seed": rows[0]["seed"],
+        "session": session_of(rows),
+        "steady": statistics.median(speeds), "lo": min(speeds), "hi": max(speeds),
+        "floor": max(speeds) / min(speeds),
         "one_time": statistics.median(float(r["one_time_s"]) for r in rows),
         "total": statistics.median(float(r["total_s"]) for r in rows),
         "dirty": any(r["git_dirty"] == "True" for r in rows),
@@ -96,6 +123,11 @@ def micro_us(rows, metric_row, item_prefix):
 def driver(env):
     parts = (env.get("nvidia_smi") or "").split(", ")
     return parts[1] if len(parts) >= 2 else "?"
+
+
+def gpu_memory(env):
+    parts = (env.get("nvidia_smi") or "").split(", ")
+    return parts[2] if len(parts) >= 3 else None
 
 
 def fmt(v, spec, unit, missing="not measured"):
@@ -146,106 +178,166 @@ def chart(stages, other_ms, title, subtitle, path):
     plt.close(fig)
 
 
+def sessions_table(raw_root, label, expect_gpu):
+    """One line per session folder under raw_root: its timed runs' spread and noise floor."""
+    L = ["| Session | GPU | Commit | Runs | Steady speed (median) | Range | Noise floor |",
+         "|---|---|---|---|---|---|---|"]
+    others = []
+    for folder in sorted(p for p in raw_root.iterdir() if p.is_dir()):
+        path = newest(f"e2e_{label}_*.csv", where=folder)
+        if not path:
+            continue
+        e = load_e2e(path)
+        L.append(f"| `{folder.name}` | {e['gpu']} | `{e['commit']}` | {e['n']} | "
+                 f"**{e['steady']:.1f} moves/s** | {e['lo']:.1f}–{e['hi']:.1f} | "
+                 f"{e['floor']:.3f} ({100 * (e['floor'] - 1):.1f}%) |")
+        if expect_gpu and e["gpu"] != expect_gpu:
+            others.append(f"`{folder.name}` ({e['gpu']})")
+    return L, others
+
+
+def num(text):
+    """A CSV cell as a float, or None when it is empty."""
+    return float(text) if text not in (None, "") else None
+
+
+def run_line(name, r):
+    return (f"| {name} | {fmt(num(r.get('steady_moves_per_s')), '.1f', 'moves/s', 'no steady window')} | "
+            f"{fmt(num(r.get('one_time_s')), '.1f', 's', '?')} | "
+            f"{fmt(num(r.get('total_s')), '.0f', 's', '?')} |")
+
+
 def main():
-    ap = argparse.ArgumentParser(description="Write the Baseline column report.")
+    ap = argparse.ArgumentParser(description="Write a baseline record.")
     ap.add_argument("--name", default="baseline-v0")
     ap.add_argument("--label", default="baseline", help="benchmark arm to report")
+    ap.add_argument("--expect-gpu", default="Tesla T4",
+                    help="sessions on any other GPU are flagged to be kept apart")
     args = ap.parse_args()
 
     e2e_path = newest(f"e2e_{args.label}_*.csv")
-    stages_path = newest(f"stages_{args.label}_*_r1.json")
+    if not e2e_path:
+        sys.exit(f"No timed runs to report: no {rel(BENCH)}/e2e_{args.label}_*.csv. "
+                 f"Run bench/e2e.py first.")
+    e2e = load_e2e(e2e_path)
+    session = e2e["session"]
+    throwaway_path = newest("e2e_throwaway_*.csv", session=session)
+    prof_csv = newest(f"stages_{args.label}_*.csv", session=session)
+    stages_path = prof_csv and prof_csv.with_name(prof_csv.stem + "_r1.json")
+    stages_path = stages_path if stages_path and stages_path.exists() else None
     micro_path = newest(f"micro_{args.label}_*.csv")
-    env_path = ROOT / "results" / "env.json"
-    e2e = load_e2e(e2e_path) if e2e_path else None
+    env_path = ENV_PATH
     prof = json.loads(stages_path.read_text()) if stages_path else None
     micro = load_micro(micro_path) if micro_path else []
     env = json.loads(env_path.read_text()) if env_path.exists() else {}
+    if env.get("session") not in (None, session):
+        env = {}                       # env.json is from another session: say nothing from it
 
-    raw_dir = DOCS / args.name
+    raw_root = DOCS / args.name
+    raw_dir = raw_root / session
     raw_dir.mkdir(parents=True, exist_ok=True)
-    for p in (e2e_path, stages_path, micro_path, env_path if env else None):
+    for p in (e2e_path, throwaway_path, prof_csv, stages_path, micro_path,
+              env_path if env else None):
         if p:
             shutil.copy2(p, raw_dir / p.name)
 
-    m = lambda row, item: micro_us(micro, row, item)  # noqa: E731
-    transfer_ms = sum(float(r["per_cycle_ms"]) for r in micro
-                      if r["metric_row"] == "CPU-GPU transfer") or None
-    sampling = [(int(r["item"].split()[0].replace(",", "")), float(r["median_us"]) / 1000)
-                for r in micro if r["metric_row"] == "Experience-buffer sampling"
-                and "as the agent does" in r["item"]]
-    onehot_batch = m("One-hot encoding", "per training step")
-    train = m("CNN training update", "per step")
-    guess = m("Model guess (new row)", "per move")
-
+    first = e2e["rows"][0]
+    gpu = env.get("gpu") or e2e["gpu"]
     L = [f"# {args.name}: baseline measurements", ""]
     L.append(f"Written by `bench/report.py` on {date.today().isoformat()}. Raw files: "
-             f"[`{args.name}/`]({args.name}/).")
+             f"[`{args.name}/`]({args.name}/), one folder per session.")
     L.append("")
-    gpu = env.get("gpu") or (e2e or {}).get("gpu", "?")
-    cpu = f"{env['cpu']} ({env.get('cpu_threads')} threads), " if env.get("cpu") else ""
-    L.append(f"**Setup:** {gpu}, driver {driver(env)}, {cpu}"
-             f"PyTorch {env.get('torch', '?')} (CUDA {env.get('torch_cuda', '?')}), "
-             f"Python {env.get('python', '?')}, WSL2: {env.get('wsl', '?')}, "
-             f"commit `{(e2e or {}).get('commit') or env.get('git_commit', '?')}`.")
-    if e2e:
-        L.append(f"**Test:** {e2e['game']}, seed 0, {e2e['moves']:,} moves, logging off, games "
-                 f"offline; {e2e['n']} fresh runs; the steady window starts after "
-                 f"{e2e['warmup']:,} moves.")
-        if e2e["drift"] is not None and abs(e2e["drift"]) > 0.5:
-            L.append(f"**Clock:** WSL2's system clock ran {e2e['drift']:+.1f}% against the monotonic "
-                     f"clock during these runs; every number here uses the monotonic clock, so "
-                     f"speedup ratios are unaffected and absolute speeds carry that much doubt.")
-        if e2e["dirty"]:
-            L.append("**Warning:** these runs had uncommitted changes.")
-    L += ["", "## Baseline column", "",
-          "| Metric row | Baseline | Measured as |", "|---|---|---|"]
-    L.append(f"| One-hot encoding | {fmt(m('One-hot encoding', 'per move'), '.1f', 'µs per move')}; "
-             f"{fmt(onehot_batch and onehot_batch / 1000, '.2f', 'ms per training batch')} | "
-             f"CPU one-hot of the screen; the baseline stores screens already expanded, so its "
-             f"batch cost is stacking 64 stored screens + converting to float |")
-    L.append(f"| CPU–GPU transfer | "
-             f"{fmt(transfer_ms, '.2f', 'ms per 5-move cycle', 'not measured (needs a GPU)')} | 23 copies, "
-             f"{BYTES_PER_CYCLE / 1e6:.1f} MB: 5 x (screen in + screen out + 2 score lists) + "
-             f"batch + 2 label copies |")
-    L.append("| Experience-buffer sampling | " +
-             (" · ".join(f"{n:,}: {ms:.3f} ms" for n, ms in sampling) or "not measured") +
-             " | pick 64 entries (np.random.choice) + read them from the deque |")
-    L.append(f"| Frame comparison | {fmt(m('Frame comparison', 'per move'), '.2f', 'µs per move')} "
-             f"| np.array_equal on two 4 KB screens |")
-    L.append(f"| Frame hashing | {fmt(m('Frame hashing', 'per move'), '.2f', 'µs per move')} | "
-             f"xxh64 of the 64 KB one-hot state + move (raw 4 KB screen: "
-             f"{fmt(m('Frame hashing', 'for comparison'), '.2f', 'µs')}) |")
-    L.append(f"| CNN training update | {fmt(train and train / 1000, '.2f', 'ms per step')} | "
-             f"forward + backward + Adam, batch 64 |")
-    if e2e:
-        L.append(f"| End-to-end | {e2e['total']:.0f} s per {e2e['moves']:,}-move run; "
-                 f"**{e2e['steady']:.1f} moves/s** steady (range {e2e['lo']:.1f}–{e2e['hi']:.1f}) | "
-                 f"median of {e2e['n']} runs; one-time start-up {e2e['one_time']:.0f} s |")
-    else:
-        L.append("| End-to-end | not measured | |")
-    L.append(f"| Model guess (new row) | {fmt(guess and guess / 1000, '.2f', 'ms per move')} | "
-             f"forward pass, batch 1 |")
-    L.append(f"| Move-pick time (new row) | "
-             f"{fmt(m('Move-pick time (new row)', 'per move'), '.1f', 'µs per move')} | "
-             f"_sample_from_combined_output: mask, sigmoid, normalize, 2 copies, np.random.choice |")
+    L.append(f"**Test:** {e2e['game']}, seed {e2e['seed']}, {e2e['moves']:,} moves per run, logging "
+             f"off, games offline, each run a fresh process. The steady speed is taken from move "
+             f"{e2e['warmup']:,} to the end of the run. A session starts with a throwaway run, "
+             f"which is not counted.")
+
+    L += ["", "## Steady speed, one row per session", ""]
+    table, others = sessions_table(raw_root, args.label, args.expect_gpu)
+    L += table
+    L += ["", "Moves per second is compared only inside one session. The noise floor is the "
+          "largest ratio between two timed runs of the same session: an improvement measured in "
+          "that session counts as shown only when its smallest off/on ratio is above it."]
+    if others:
+        L += ["", f"**Not a {args.expect_gpu}:** {', '.join(others)}. Keep these numbers apart "
+              f"from the {args.expect_gpu} rows."]
+
+    L += ["", f"## Session `{session}`", ""]
+    cpu = env.get("cpu") or first.get("cpu")
+    threads = env.get("cpu_threads") or first.get("cpu_threads")
+    ram = env.get("ram_gib") or first.get("ram_gib")
+    memory = gpu_memory(env)
+    L.append(f"**Machine:** {gpu}" + (f" ({memory})" if memory else "") +
+             f", driver {driver(env) if env else first.get('driver') or '?'}; "
+             f"{cpu or '?'}, {threads or '?'} threads; {ram or '?'} GiB RAM; "
+             f"PyTorch {env.get('torch') or first.get('torch') or '?'}"
+             f" (CUDA {env.get('torch_cuda', '?')}), Python {env.get('python', '?')}; "
+             f"commit `{e2e['commit']}`.")
+    if e2e["drift"] is not None and abs(e2e["drift"]) > 0.5:
+        L.append(f"**Clock:** the system clock ran {e2e['drift']:+.1f}% against the monotonic clock "
+                 f"during these runs. Every number here uses the monotonic clock, so ratios are "
+                 f"unaffected and absolute speeds carry that much doubt.")
+    if e2e["dirty"]:
+        L.append("**Warning:** these runs had uncommitted changes.")
+    L += ["", "| Run | Steady speed | One-time start-up | Whole run |", "|---|---|---|---|"]
+    if throwaway_path:
+        L += [run_line("throwaway (not counted)", r) for r in read_rows(throwaway_path)]
+    L += [run_line(r["repeat"], r) for r in e2e["rows"]]
+    if prof_csv:
+        L += [run_line("profiled (stage timers on, slower)", r) for r in read_rows(prof_csv)]
+    L += ["", f"Timed runs: median **{e2e['steady']:.1f} moves/s**, range "
+          f"{e2e['lo']:.1f}–{e2e['hi']:.1f}, noise floor {e2e['floor']:.3f}; one-time start-up "
+          f"{e2e['one_time']:.1f} s (median); a whole run {e2e['total']:.0f} s (median)."]
+
+    if micro:
+        m = lambda row, item: micro_us(micro, row, item)  # noqa: E731
+        transfer_ms = sum(float(r["per_cycle_ms"]) for r in micro
+                          if r["metric_row"] == "CPU-GPU transfer") or None
+        sampling = [(int(r["item"].split()[0].replace(",", "")), float(r["median_us"]) / 1000)
+                    for r in micro if r["metric_row"] == "Experience-buffer sampling"
+                    and "as the agent does" in r["item"]]
+        onehot_batch = m("One-hot encoding", "per training step")
+        train = m("CNN training update", "per step")
+        guess = m("Model guess (new row)", "per move")
+        L += ["", "### Microbenchmarks", "",
+              "| Metric row | Baseline | Measured as |", "|---|---|---|"]
+        L.append(f"| One-hot encoding | {fmt(m('One-hot encoding', 'per move'), '.1f', 'µs per move')}; "
+                 f"{fmt(onehot_batch and onehot_batch / 1000, '.2f', 'ms per training batch')} | "
+                 f"CPU one-hot of the screen; the baseline stores screens already expanded, so its "
+                 f"batch cost is stacking 64 stored screens + converting to float |")
+        L.append(f"| CPU–GPU transfer | "
+                 f"{fmt(transfer_ms, '.2f', 'ms per 5-move cycle', 'not measured (needs a GPU)')} | "
+                 f"23 copies, {BYTES_PER_CYCLE / 1e6:.1f} MB: 5 x (screen in + screen out + 2 score "
+                 f"lists) + batch + 2 label copies |")
+        L.append("| Experience-buffer sampling | " +
+                 (" · ".join(f"{n:,}: {ms:.3f} ms" for n, ms in sampling) or "not measured") +
+                 " | pick 64 entries (np.random.choice) + read them from the deque |")
+        L.append(f"| Frame comparison | {fmt(m('Frame comparison', 'per move'), '.2f', 'µs per move')} "
+                 f"| np.array_equal on two 4 KB screens |")
+        L.append(f"| Frame hashing | {fmt(m('Frame hashing', 'per move'), '.2f', 'µs per move')} | "
+                 f"xxh64 of the 64 KB one-hot state + move (raw 4 KB screen: "
+                 f"{fmt(m('Frame hashing', 'for comparison'), '.2f', 'µs')}) |")
+        L.append(f"| CNN training update | {fmt(train and train / 1000, '.2f', 'ms per step')} | "
+                 f"forward + backward + Adam, batch 64 |")
+        L.append(f"| Model guess | {fmt(guess and guess / 1000, '.2f', 'ms per move')} | "
+                 f"forward pass, batch 1 |")
+        L.append(f"| Move-pick time | "
+                 f"{fmt(m('Move-pick time (new row)', 'per move'), '.1f', 'µs per move')} | "
+                 f"_sample_from_combined_output: mask, sigmoid, normalize, 2 copies, "
+                 f"np.random.choice |")
 
     if prof and prof.get("stages"):
         st = prof["stages"]
         stages, other_ms = st["stages"], st["other_ms_per_move"]
-        if st.get("boundary_us") is not None:
-            how = (f"Each stage boundary waits for the GPU, so each stage's time includes its own "
-                   f"GPU work. A boundary also costs {st['boundary_us']:.1f} µs by itself "
-                   f"({st['profiling_ms_per_move']:.2f} ms per move in total); that is measured when "
-                   f"the window opens and subtracted, so the table approximates an unprofiled move: "
-                   f"{st['net_moves_per_s']:.1f} moves/s after the correction")
-        else:
-            how = ("Each stage boundary waits for the GPU, so each stage's time includes its own "
-                   "GPU work and its share of profiling overhead (this run predates the "
-                   "boundary-cost correction)")
-        L += ["", "## Where one move's time goes", "",
+        how = (f"Each stage boundary waits for the GPU, so each stage's time includes its own GPU "
+               f"work. A boundary also costs {st['boundary_us']:.1f} µs by itself "
+               f"({st['profiling_ms_per_move']:.2f} ms per move in total); that is measured when the "
+               f"window opens and subtracted, so the table approximates an unprofiled move: "
+               f"{st['net_moves_per_s']:.1f} moves/s after the correction, against "
+               f"{e2e['steady']:.1f} in the timed runs.")
+        L += ["", "### Where one move's time goes", "",
               f"One profiled run, {st['window_moves']:,} steady moves at "
-              f"{st['moves_per_s']:.1f} moves/s. {how}" +
-              (f" (unprofiled runs: {e2e['steady']:.1f} moves/s)." if e2e else "."),
+              f"{st['moves_per_s']:.1f} moves/s. {how}",
               "", f"![Where one move's time goes]({args.name}-stages.png)", "",
               "| Stage | Group | ms per move | Share |", "|---|---|---|---|"]
         shares = {}
@@ -259,28 +351,31 @@ def main():
                  f"{100 * st['other_share']:.1f}% |")
         ms_move = 1000 / st["moves_per_s"]
         fixed = shares.get("CNN math", 0) + shares.get("Game and other", 0)
-        L += ["", "## Ceiling (plan 1.7, Amdahl's law)", "",
-              f"A move takes {ms_move:.2f} ms here ({5 * ms_move:.1f} ms per 5-move cycle): "
-              f"CNN math {100 * shares.get('CNN math', 0):.0f}%, data movement and prep "
+        L += ["", "### Ceiling (Amdahl's law)", "",
+              f"A profiled move takes {ms_move:.2f} ms here: CNN math "
+              f"{100 * shares.get('CNN math', 0):.0f}%, data movement and prep "
               f"{100 * shares.get('Data movement and prep', 0):.0f}%, game and other "
               f"{100 * shares.get('Game and other', 0):.0f}%.",
               "",
               f"If every data-movement stage took zero time, the loop could be at most "
-              f"**{1 / fixed:.2f}x** faster. That is the ceiling for Sections 3–7; only Section 8 "
-              f"(training math) and Section 7's stale-weight option reach beyond it."]
+              f"**{1 / fixed:.2f}x** faster. That is the most all the parts aimed at data "
+              f"movement can give together; anything beyond it has to come from the CNN math."]
         chart(stages, other_ms, "Where one move's time goes",
-              f"{args.name} · {gpu} · {prof.get('game', '')} · {st['window_moves']:,} steady moves, "
-              f"profiled" + (", boundary cost removed" if st.get("boundary_us") is not None else ""),
+              f"{args.name} · {gpu} · session {session} · {prof.get('game', '')} · "
+              f"{st['window_moves']:,} steady moves, profiled, boundary cost removed",
               DOCS / f"{args.name}-stages.png")
     else:
-        L += ["", "## Where one move's time goes", "", "Not measured yet: run `make bench-stages`."]
+        L += ["", "### Where one move's time goes", "",
+              "Not measured in this session: run `bench/e2e.py --repeats 1 --stages`."]
 
     out = DOCS / f"{args.name}.md"
     out.write_text("\n".join(L) + "\n")
     print(f"Wrote {rel(out)}" +
-          (f" and {args.name}-stages.png" if prof and prof.get("stages") else ""))
-    for name, p in (("e2e", e2e_path), ("stages", stages_path), ("micro", micro_path)):
-        print(f"  {name:<7} {rel(p) if p else 'missing'}")
+          (f" and {args.name}-stages.png" if prof and prof.get("stages") else "") +
+          f"; raw files in {rel(raw_dir)}")
+    for name, p in (("timed", e2e_path), ("throwaway", throwaway_path),
+                    ("profiled", prof_csv), ("stages", stages_path), ("micro", micro_path)):
+        print(f"  {name:<9} {rel(p) if p else 'missing'}")
 
 
 if __name__ == "__main__":

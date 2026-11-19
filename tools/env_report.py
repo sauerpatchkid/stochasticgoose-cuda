@@ -1,18 +1,26 @@
 #!/usr/bin/env python3
 """Record the setup every reported number depends on (plan Section 1.6).
 
-Prints the GPU, driver, CUDA, PyTorch, WSL and package versions and which nvcc
-it found, flags the mismatches that break CUDA work, and saves everything to
-results/env.json so a results table can say exactly what produced it.
+Prints the GPU, driver, CPU, RAM, CUDA, PyTorch, WSL and package versions,
+which nvcc it found and this machine's session id, flags the mismatches that
+break CUDA work, and saves everything to results/env.json so a results table
+can say exactly what produced it.
 
     uv run python tools/env_report.py
+
+The session id names one stretch of a machine's life: it is made the first
+time it is asked for and kept in the temp folder until the machine restarts.
+On Colab that is one runtime. Speed-ups are only worked out inside one session.
 """
 import json
 import os
 import platform
 import re
+import secrets
 import shutil
 import subprocess
+import tempfile
+import time
 from importlib import metadata
 from pathlib import Path
 
@@ -20,6 +28,9 @@ ROOT = Path(__file__).resolve().parent.parent
 PACKAGES = ["torch", "numpy", "xxhash", "arc-agi", "arcengine", "tensorboard", "pydantic"]
 # Where a system-wide CUDA toolkit puts itself (apt's cuda-toolkit-12-8, Colab).
 SYSTEM_CUDA = ["/usr/local/cuda-12.8", "/usr/local/cuda"]
+SESSION_FILE = Path(tempfile.gettempdir()) / "stochasticgoose-session"
+MEMINFO = Path("/proc/meminfo")
+CPUINFO = Path("/proc/cpuinfo")
 
 
 def run(cmd):
@@ -28,6 +39,61 @@ def run(cmd):
         return out.stdout.strip()
     except (OSError, subprocess.SubprocessError):
         return None
+
+
+def session_id():
+    """This machine's session id, e.g. 20261119-0012-a3f9: the UTC time it was made, then 4 random hex digits.
+
+    SG_SESSION wins if it is set. Otherwise the id is read from the temp folder,
+    or made and saved there the first time, so every run until the machine
+    restarts carries the same one.
+    """
+    if os.environ.get("SG_SESSION"):
+        return os.environ["SG_SESSION"]
+    try:
+        saved = SESSION_FILE.read_text().strip()
+        if saved:
+            return saved
+    except OSError:
+        pass
+    sid = time.strftime("%Y%m%d-%H%M", time.gmtime()) + "-" + secrets.token_hex(2)
+    try:
+        SESSION_FILE.write_text(sid + "\n")
+    except OSError:
+        pass
+    return sid
+
+
+def cpu_model():
+    try:
+        for line in CPUINFO.read_text().splitlines():
+            if line.startswith("model name"):
+                return line.split(":", 1)[1].strip()
+    except OSError:
+        pass
+    return None
+
+
+def ram_gib():
+    """Total RAM in GiB, one decimal."""
+    try:
+        for line in MEMINFO.read_text().splitlines():
+            if line.startswith("MemTotal:"):
+                return round(int(line.split()[1]) / 1024 ** 2, 1)
+    except (OSError, ValueError, IndexError):
+        pass
+    return None
+
+
+def gpu_driver():
+    text = run(["nvidia-smi", "--query-gpu=driver_version", "--format=csv,noheader"])
+    return text.splitlines()[0].strip() if text else None
+
+
+def machine():
+    """What every results row records about where it ran, besides the GPU's name."""
+    return {"session": session_id(), "driver": gpu_driver(), "cpu": cpu_model(),
+            "cpu_threads": os.cpu_count(), "ram_gib": ram_gib()}
 
 
 def find_nvcc():
@@ -75,19 +141,13 @@ def has_kernels_for(arch_list, major, minor):
 def main():
     import torch
 
-    cpu = None
-    try:
-        for line in Path("/proc/cpuinfo").read_text().splitlines():
-            if line.startswith("model name"):
-                cpu = line.split(":", 1)[1].strip()
-                break
-    except OSError:
-        pass
     nvcc = find_nvcc()
     nvcc_release, nvcc_build = nvcc_version(nvcc)
     info = {
-        "cpu": cpu,
+        "session": session_id(),
+        "cpu": cpu_model(),
         "cpu_threads": os.cpu_count(),
+        "ram_gib": ram_gib(),
         "python": platform.python_version(),
         "platform": platform.platform(),
         "wsl": "microsoft" in platform.release().lower(),

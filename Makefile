@@ -26,7 +26,7 @@ unexport PYTHONPATH
 
 .PHONY: setup env toolchain kernels build-check ready test-expand test-pick d-first-look \
         games game-versions smoke random-floor test clean bench bench-stages micro reference \
-        det-check report baseline nsys
+        det-check report baseline baseline-t4 nsys
 
 setup:          # create .venv with the pinned versions (Python 3.12)
 	uv sync --frozen
@@ -105,6 +105,20 @@ report:         # fill docs/results/$(REPORT).md and its chart from the newest r
 	uv run --frozen python bench/report.py --name $(REPORT)
 
 baseline: env bench bench-stages micro reference report det-check  # all of Part 0 (~30 min)
+
+# --- The baseline on a Colab T4 (docs/results/baseline-t4.md) ----------------
+# The fixed test the agreed way, inside one session: one throwaway run that is not
+# counted, five timed runs, then one profiled run for the split of a move, each a
+# fresh process; then the record. About 35 minutes on a T4 at CAP=5000. The Colab
+# notebook's "Measure the T4 baseline" cell runs this after checking the GPU, and
+# commits and pushes the record.
+BENCH_RUN = uv run --frozen python bench/e2e.py --game $(GAME) --seed $(SEED) --moves $(CAP)
+
+baseline-t4: env      # the T4 baseline record: throwaway + 5 timed + 1 profiled run (~35 min)
+	$(BENCH_RUN) --repeats 1 --label throwaway
+	$(BENCH_RUN) --repeats 5
+	$(BENCH_RUN) --repeats 1 --stages
+	uv run --frozen python bench/report.py --name baseline-t4
 
 nsys: CAP = 4100
 nsys:           # Nsight Systems timeline of 2,000 steady moves in results/nsys/ (needs nsys)
