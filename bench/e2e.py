@@ -48,8 +48,13 @@ COLUMNS = ["label", "repeat", "game", "seed", "moves", "warmup_moves", "steady_m
            "session", "driver", "cpu", "cpu_threads", "ram_gib"]
 
 
-def run_once(args, log):
-    env = dict(os.environ)
+def run_once(args, log, base_env=None):
+    """One fresh process of the fixed test; returns its SUMMARY dict.
+
+    The run gets `base_env` (default: this process's environment) plus the fixed
+    test conditions. bench/pairs.py passes the environment of each setting.
+    """
+    env = dict(os.environ if base_env is None else base_env)
     env.update(FIXED)
     env.update({"EVAL_SEED": str(args.seed), "EVAL_MAX_ACTIONS": str(args.moves),
                 "PROF_STAGES": "1" if args.stages else "0"})
@@ -68,6 +73,23 @@ def run_once(args, log):
         print("\n".join(tail))
         sys.exit(f"run failed (exit {proc.returncode}); full log: {rel(log.name)}")
     return summary
+
+
+def summary_row(s, args, **fields):
+    """One CSV row from a run's SUMMARY. `fields` fills the columns it lacks (label, repeat, machine)."""
+    row = {
+        "game": args.game, "seed": args.seed,
+        "moves": s["moves"], "warmup_moves": s["warmup_moves"],
+        "steady_moves_per_s": s["steady_moves_per_s"],
+        "one_time_s": s["one_time_s"], "startup_s": s["startup_s"],
+        "total_s": s["total_s"], "moves_per_s": s["moves_per_s"],
+        "clock_drift_pct": s["clock_drift_pct"],
+        "profiled": args.stages, "gpu": s["gpu"], "torch": s["torch"],
+        "git_commit": s["git_commit"], "git_dirty": s["git_dirty"],
+        "switches": json.dumps(s["switches"], sort_keys=True),
+    }
+    row.update(fields)
+    return row
 
 
 def describe(values, fmt):
@@ -111,18 +133,7 @@ def main():
         out.flush()
         for r in range(1, args.repeats + 1):
             s = run_once(args, log)
-            row = {
-                "label": label, "repeat": r, "game": args.game, "seed": args.seed,
-                "moves": s["moves"], "warmup_moves": s["warmup_moves"],
-                "steady_moves_per_s": s["steady_moves_per_s"],
-                "one_time_s": s["one_time_s"], "startup_s": s["startup_s"],
-                "total_s": s["total_s"], "moves_per_s": s["moves_per_s"],
-                "clock_drift_pct": s["clock_drift_pct"],
-                "profiled": args.stages, "gpu": s["gpu"], "torch": s["torch"],
-                "git_commit": s["git_commit"], "git_dirty": s["git_dirty"],
-                "switches": json.dumps(s["switches"], sort_keys=True),
-                **where,
-            }
+            row = summary_row(s, args, label=label, repeat=r, **where)
             rows.append(row)
             writer.writerow(row)       # on disk before the next repeat starts
             out.flush()

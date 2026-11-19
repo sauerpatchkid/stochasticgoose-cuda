@@ -18,6 +18,7 @@ after it passes its check.
   | Starter for the two kernel lanes: stubs, tests, Colab notebook | `infra/team-starter` | none |
   | First real run on Colab: the fixes it turned up, and the hand-off cell | `infra/colab-first-run` | none |
   | The baseline on a T4: `make baseline-t4` and the notebook cell that measures it | `infra/t4-baseline` | none |
+  | Work cells for any part, and measuring a part off against on: `make measure-part` and its notebook cell | `infra/partner-cells` | none |
   | Part 1. Our CUDA kernel `expand`, plain version | `infra/part1-expand` | none: the agent is unchanged |
   | Part 1. Our CUDA kernel `pick`, plain version | `infra/part1-pick` | none: the agent is unchanged |
   | A. GPU move pick | `opt/a-gpu-pick` | `OPT_GPU_PICK` |

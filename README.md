@@ -134,6 +134,7 @@ development only; reported numbers come from the 5090.
 | `make test` | Plumbing checks on a fake game; no game files needed |
 | `make baseline` | All of Part 0, the baseline measurements, in one go (about 30 min on the 5090), then `make report` |
 | `make baseline-t4` | The baseline on a T4, the agreed way: a throwaway run, 5 timed runs and 1 profiled run of the fixed test (5,000 moves), then the record `docs/results/baseline-t4.md` (about 35 min) |
+| `make measure-part SWITCH=OPT_...` | One part's switch off against on, the agreed way: a throwaway run, then 4 off/on pairs that take turns at which goes first (`PAIRS=`), and with `STAGES=1` one profiled pair; then the part's record `docs/results/<switch>.md`, one row per session (about 50 min) |
 | `make bench` | 5 fresh 20,000-move runs: steady speed and start-up time, median and range |
 | `make bench-stages` | One profiled run: where each move's time goes, stage by stage |
 | `make micro` | Microbenchmarks for the metric rows (copies, one-hot, sampling, hashing...) |

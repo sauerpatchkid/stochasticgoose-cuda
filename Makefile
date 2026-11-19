@@ -26,7 +26,7 @@ unexport PYTHONPATH
 
 .PHONY: setup env toolchain kernels build-check ready test-expand test-pick d-first-look \
         games game-versions smoke random-floor test clean bench bench-stages micro reference \
-        det-check report baseline baseline-t4 nsys
+        det-check report baseline baseline-t4 measure-part nsys
 
 setup:          # create .venv with the pinned versions (Python 3.12)
 	uv sync --frozen
@@ -119,6 +119,22 @@ baseline-t4: env      # the T4 baseline record: throwaway + 5 timed + 1 profiled
 	$(BENCH_RUN) --repeats 5
 	$(BENCH_RUN) --repeats 1 --stages
 	uv run --frozen python bench/report.py --name baseline-t4
+
+# --- One part, off against on, on a Colab T4 (docs/results/<switch>.md) -----
+# The agreed way, inside one session: one throwaway run with the switch off, then
+# PAIRS off/on pairs that take turns at which goes first, each a fresh process;
+# with STAGES=1, one profiled pair as well. Then the part's record. About 50
+# minutes on a T4 at CAP=5000 with 4 pairs and the profiled pair. The Colab
+# notebook's "Measure my part" cell runs this after checking the GPU, and commits
+# and pushes the record to the part's branch.
+#   make measure-part SWITCH=OPT_GPU_PICK STAGES=1
+#   make measure-part SWITCH=OPT_AA_CHECK AA_CHECK=1    (an A/A check: nothing reads it)
+PAIRS ?= 4
+
+measure-part: env     # one part's off/on pairs and its record (~50 min): SWITCH=OPT_...
+	uv run --frozen python bench/pairs.py --game $(GAME) --seed $(SEED) --moves $(CAP) \
+	  --pairs $(PAIRS) $(foreach s,$(SWITCH),--switch $(s)) \
+	  $(if $(filter 1,$(STAGES)),--stages) $(if $(filter 1,$(AA_CHECK)),--aa-check)
 
 nsys: CAP = 4100
 nsys:           # Nsight Systems timeline of 2,000 steady moves in results/nsys/ (needs nsys)

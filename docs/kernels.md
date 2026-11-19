@@ -111,7 +111,8 @@ first cell lists the one-time steps (a T4 runtime and a GitHub token). Then:
    must end with `READY` and no failed test.
 2. **Switch to my branch** (section 4 of the notebook), once per session.
 3. **Edit your file** in Colab's file browser and save it.
-4. **Build and test my kernel.** Repeat 3 and 4.
+4. **Build and check my part**, with the check `make test-pick` or `make test-expand`.
+   Repeat 3 and 4.
 5. **Save my work** with a short message. It commits under your name and
    pushes your branch to GitHub.
 

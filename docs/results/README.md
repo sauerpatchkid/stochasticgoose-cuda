@@ -8,4 +8,8 @@ ignores.
 - `baseline-t4.md`: the baseline on a Colab T4, where every number in the
   report comes from. `baseline-t4/` holds one folder of raw files per session.
   Speeds are compared only inside one session.
+- `<switch>.md`, e.g. `opt-gpu-pick.md`: one part with its switch off against on
+  (`make measure-part`, the notebook's section 5). It is committed to the part's
+  branch. `<switch>/` holds one folder of raw files per session; the record has
+  one row per session and says when three sessions with the same code agree.
 - `baseline-v0.md`: the baseline on the RTX 5090 (Nov 2), kept as history.
