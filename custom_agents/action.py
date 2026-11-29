@@ -23,6 +23,7 @@ from utils import setup_experiment_directory, setup_logging_for_experiment, get_
 from eval_common import env_flag, resolve_seed, resolve_max_actions, write_run_config, TransitionLogger
 from view_utils import save_action_visualization
 from prof import PROF  # [PROF] stage timers / NVTX ranges; no-ops unless PROF_* is set
+from opt import train_math  # [OPT D] the training step in float16; unused unless OPT_FP16 is set
 
 """
 Action Learner - Learns to predict which actions cause frame changes for efficient exploration.
@@ -325,6 +326,8 @@ class Action(Agent):
         PROF.toc("batch_build")  # [PROF]
         
         PROF.tic("train_step")  # [PROF]
+        if train_math.fp16_on():  # [OPT D] the same step in float16: opt/train_math.py
+            return train_math.train_step(self, states, action_indices, rewards)  # [OPT D]
         self.optimizer.zero_grad()
         
         # Forward pass - unified action space

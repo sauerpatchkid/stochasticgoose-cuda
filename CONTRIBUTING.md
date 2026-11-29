@@ -24,7 +24,7 @@ and a part's number counts only after it passes its check.
   | Part 1. Our CUDA kernel `pick`, plain version | `infra/part1-pick` | none: the agent is unchanged |
   | A. GPU move pick | `opt/a-gpu-pick` | `OPT_GPU_PICK` |
   | B. Compact screens | `opt/b-compact-screens` | `OPT_COMPACT_SCREENS` |
-  | D. Training in float16 | `opt/d-train-math` | `OPT_FP16`, `OPT_CHANNELS_LAST`, `OPT_CUDNN_BENCHMARK`, `OPT_FUSED_ADAM` |
+  | D. Training in float16 | `opt/d-train-math` for its records; its code came in as `opt/d-fp16` | `OPT_FP16` (built); `OPT_CHANNELS_LAST`, `OPT_CUDNN_BENCHMARK`, `OPT_FUSED_ADAM` (not built yet) |
   | E. Tuned kernels | `opt/e-tuned-kernels` | not named yet |
   | I. Train-ahead on a second stream (stretch) | `opt/i-train-ahead` | `OPT_TRAIN_AHEAD` |
   | L1. GPU-resident replay buffer | `opt/l1-gpu-buffer` | `OPT_GPU_BUFFER` |
@@ -78,7 +78,9 @@ owner saves the branch and opens a pull request.
   `eval_common.env_flag("OPT_GPU_PICK", False)`, with the switch's full name
   written out: `make measure-part` checks that some code names the switch
   before it starts measuring.
-- A part's code lives in its own file under `opt/`, e.g. `opt/gpu_pick.py`.
+- A part's code lives in its own file under `opt/`, e.g. `opt/gpu_pick.py`. It
+  plugs into the agent through a few lines tagged with the part's letter, e.g.
+  `# [OPT D]` in `custom_agents/action.py`.
 - With a switch off, the code path is exactly the original one.
 - If a switch needs our kernels and `kernels/libgoose.so` is missing or will
   not load, print a warning and fall back to the original Python path, so a
@@ -91,7 +93,7 @@ Switches that exist in `main`:
 
 | Switch | Part | What it turns on |
 |---|---|---|
-| (none yet) | | |
+| `OPT_FP16` | D | The training step runs in float16 under autocast, with a gradient scaler (`opt/train_math.py`). The weights and the guess stay 32-bit. A labeled variant: the arithmetic differs |
 
 ## Measuring a part
 
@@ -125,9 +127,11 @@ session on another GPU stays in the record but never counts.
 
 Setup and measurement branches (`infra/...`) add no switch and leave the agent
 unchanged. They are fast-forwarded into `main` once `make test` passes on
-Colab. A kernel lane's `infra/part1-...` branch comes in through a pull
-request once its owner's `make test-expand` or `make test-pick` passes on a
-Colab T4.
+Colab. Part D's code comes in the same way, as hand-off files, with its
+switches off by default; it is measured on `opt/d-train-math`, and its numbers
+count only after its check and its record, like any part's. A kernel lane's
+`infra/part1-...` branch comes in through a pull request once its owner's
+`make test-expand` or `make test-pick` passes on a Colab T4.
 
 ## Results
 

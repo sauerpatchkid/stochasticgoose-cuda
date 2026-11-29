@@ -28,7 +28,9 @@ and every reported number comes from there.
   unchanged: `custom_agents/action.py`, `custom_agents/view_utils.py`,
   `utils.py`, `eval_common.py`, `run_local.py`, `random_agent.py`. Some of their
   comments mention capstone tools that aren't in this repo; they're left as-is
-  so the baseline stays byte-for-byte identical.
+  so the baseline stays byte-for-byte identical. The only lines added since
+  are tagged: `# [PROF]` for the stage timers, and `# [OPT D]` and the like
+  where a part plugs in. With every switch off they do nothing.
 - **`ARC-AGI-3-Agents/agents/structs.py`** comes from
   [arcprize/ARC-AGI-3-Agents](https://github.com/arcprize/ARC-AGI-3-Agents)
   (MIT); see [that folder's README](ARC-AGI-3-Agents/README.md).
