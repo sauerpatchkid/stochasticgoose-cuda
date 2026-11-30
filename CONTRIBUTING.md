@@ -24,7 +24,7 @@ and a part's number counts only after it passes its check.
   | Part 1. Our CUDA kernel `pick`, plain version | `infra/part1-pick` | none: the agent is unchanged |
   | A. GPU move pick | `opt/a-gpu-pick` | `OPT_GPU_PICK` |
   | B. Compact screens | `opt/b-compact-screens` | `OPT_COMPACT_SCREENS` |
-  | D. Training in float16 | `opt/d-train-math` for its records; its code came in as `opt/d-fp16` | `OPT_FP16` (built); `OPT_CHANNELS_LAST`, `OPT_CUDNN_BENCHMARK`, `OPT_FUSED_ADAM` (not built yet) |
+  | D. Training in float16 | `opt/d-train-math` for its records; its code came in as `opt/d-fp16` and `opt/d-settings` | `OPT_FP16`, `OPT_CHANNELS_LAST`, `OPT_CUDNN_BENCHMARK`, `OPT_FUSED_ADAM` |
   | E. Tuned kernels | `opt/e-tuned-kernels` | not named yet |
   | I. Train-ahead on a second stream (stretch) | `opt/i-train-ahead` | `OPT_TRAIN_AHEAD` |
   | L1. GPU-resident replay buffer | `opt/l1-gpu-buffer` | `OPT_GPU_BUFFER` |
@@ -94,6 +94,20 @@ Switches that exist in `main`:
 | Switch | Part | What it turns on |
 |---|---|---|
 | `OPT_FP16` | D | The training step runs in float16 under autocast, with a gradient scaler (`opt/train_math.py`). The weights and the guess stay 32-bit. A labeled variant: the arithmetic differs |
+| `OPT_CHANNELS_LAST` | D | The network keeps its numbers in the channels-last layout, for the training step and the guess (`opt/train_math.py`). The same math in another order, so the last digits can differ |
+| `OPT_CUDNN_BENCHMARK` | D | cuDNN times its convolution algorithms on the first batch of each size and keeps the fastest (`torch.backends.cudnn.benchmark`). The same math; the last digits can differ |
+| `OPT_FUSED_ADAM` | D | Adam updates all the weights in one fused operation (`fused=True`), with the agent's own settings. The same update to within rounding |
+
+D's three settings are put on the model and the optimizer right after the agent has
+built them, at the first move and at every new level. Several switches can be measured
+together. Type their names with spaces between them into the notebook's SWITCH field,
+or run:
+
+```bash
+make measure-part SWITCH="OPT_FP16 OPT_CHANNELS_LAST OPT_CUDNN_BENCHMARK OPT_FUSED_ADAM" STAGES=1
+```
+
+The "off" runs still have no switch at all.
 
 ## Measuring a part
 

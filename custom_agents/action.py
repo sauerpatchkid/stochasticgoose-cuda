@@ -23,7 +23,7 @@ from utils import setup_experiment_directory, setup_logging_for_experiment, get_
 from eval_common import env_flag, resolve_seed, resolve_max_actions, write_run_config, TransitionLogger
 from view_utils import save_action_visualization
 from prof import PROF  # [PROF] stage timers / NVTX ranges; no-ops unless PROF_* is set
-from opt import train_math  # [OPT D] the training step in float16; unused unless OPT_FP16 is set
+from opt import train_math  # [OPT D] float16 and three settings; unused unless one of D's switches is set
 
 """
 Action Learner - Learns to predict which actions cause frame changes for efficient exploration.
@@ -412,6 +412,8 @@ class Action(Agent):
                 if self.device.type == 'cuda':
                     self.action_model = torch.compile(self.action_model, backend='cudagraphs')
                 self.optimizer = optim.Adam(self.action_model.parameters(), lr=0.0001)
+                if train_math.build_settings_on():  # [OPT D] channels-last, cuDNN autotuning, fused Adam
+                    train_math.apply_build_settings(self)  # [OPT D] on the model and optimizer just built
                 msg = "Initialized" if first_init else "Reset"
                 self.logger.info(f"{msg} model, optimizer, and buffer for new level")
                 print(f"{msg} model, optimizer, and buffer for new level")
