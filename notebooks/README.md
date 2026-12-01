@@ -10,7 +10,7 @@ downloads at the end: one zip with everything the run printed.
 | `01_baseline.ipynb` | Part 0, the T4 baseline (outline; measured on Nov 19) | Matt |
 | `02_aa_check.ipynb` | Does the measuring method see a difference that isn't there? | Matt |
 | `03_D_float16.ipynb` | Part D, training in float16 | Matt |
-| `04_level_check.ipynb` | Does a part leave the agent playing as well as before? (outline) | Matt |
+| `04_level_check.ipynb` | Does a part leave the agent playing as well as before? The level check | Matt |
 | `05_move_for_move_check.ipynb` | Does a part leave every move the same? (outline) | Matt |
 | `06_part1_pick.ipynb` | Part 1, the `pick` kernel | the pick lane |
 | `07_part1_expand.ipynb` | Part 1, the `expand` kernel | the expand lane |

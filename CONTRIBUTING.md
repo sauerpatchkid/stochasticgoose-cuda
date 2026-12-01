@@ -20,6 +20,9 @@ and a part's number counts only after it passes its check.
   | The baseline on a T4: `make baseline-t4` and the notebook cell that measures it | `infra/t4-baseline` | none |
   | Work cells for any part, and measuring a part off against on: `make measure-part` and its notebook cell | `infra/partner-cells` | none |
   | The docs for Colab only: README, CONTRIBUTING, the plan, the kernels guide | `infra/colab-docs` | none |
+  | The A/A check of the measuring method, and its record | `infra/aa-check` | `OPT_AA_CHECK`, which nothing reads |
+  | One Colab notebook per step, and the docs for them | `infra/notebooks`, `infra/notebooks-2` | none |
+  | The level check: `bench/levels.py` | `infra/level-check` for its code, `infra/level-records` for its records | none |
   | Part 1. Our CUDA kernel `expand`, plain version | `infra/part1-expand` | none: the agent is unchanged |
   | Part 1. Our CUDA kernel `pick`, plain version | `infra/part1-pick` | none: the agent is unchanged |
   | A. GPU move pick | `opt/a-gpu-pick` | `OPT_GPU_PICK` |
@@ -40,9 +43,9 @@ and a part's number counts only after it passes its check.
 - **Attempts that don't pay off stay as branches.** Don't delete them: they
   become the report's "what didn't help".
 
-Start a branch: in the Colab notebook, section 4, **Switch to my branch** with
-your branch's name. A branch GitHub does not have yet starts from `main`. The
-same from a terminal:
+Start a branch: your part's notebook in `notebooks/` switches to its branch
+(for Part 1, `06_part1_pick` and `07_part1_expand`). A branch GitHub does not
+have yet starts from `main`. The same from a terminal:
 
 ```bash
 git switch main && git pull
@@ -50,9 +53,8 @@ git switch -c opt/a-gpu-pick
 ```
 
 Before merging, bring in what others merged:
-`git fetch origin && git merge origin/main`. (The Colab notebook has a cell for
-it.) Each lane edits its own files, so this merge should never conflict; if it
-does, run `git merge --abort` and ask.
+`git fetch origin && git merge origin/main`. Each lane edits its own files, so
+this merge should never conflict; if it does, run `git merge --abort` and ask.
 
 ## The two kernel lanes
 
@@ -67,7 +69,7 @@ the part of the agent that uses it (A or B) to the tuned version (E).
 
 `kernels/goose.h`, `goose_cuda.py` and the tests are shared between the lanes
 and the agent: talk to Matt before changing one. The kernels are written and
-checked on a Colab T4 (the notebook's **Build and check my part**). The tests
+checked on a Colab T4 (cell 5 of `06_part1_pick` or `07_part1_expand`). The tests
 compare them with saved data, not with a machine. When a lane's tests pass, its
 owner saves the branch and opens a pull request.
 
@@ -100,8 +102,7 @@ Switches that exist in `main`:
 
 D's three settings are put on the model and the optimizer right after the agent has
 built them, at the first move and at every new level. Several switches can be measured
-together. Type their names with spaces between them into the notebook's SWITCH field,
-or run:
+together: a part's measuring notebook names them (D's is `03_D_float16`), or run:
 
 ```bash
 make measure-part SWITCH="OPT_FP16 OPT_CHANNELS_LAST OPT_CUDNN_BENCHMARK OPT_FUSED_ADAM" STAGES=1
@@ -112,8 +113,8 @@ The "off" runs still have no switch at all.
 ## Measuring a part
 
 Every number in the report comes from a Colab T4, measured the agreed way
-([docs/plan.md](docs/plan.md), "How results are measured"). The notebook's
-section 5, **Measure my part**, does it for one session in about 50 minutes:
+([docs/plan.md](docs/plan.md), "How results are measured"). A part's measuring
+notebook does it for one session in about 40 to 55 minutes:
 `make measure-part SWITCH=OPT_...`. It commits the record
 `docs/results/<switch>.md` to your branch and pushes it. Measure in three
 sessions on different days; the record says when the result counts.
@@ -134,8 +135,8 @@ into its description:
 - [ ] docs/contributions.md updated
 ```
 
-The report's final numbers come from the ladder after the code freeze: each
-switch alone, then together, as off/on pairs in at least two sessions. A merge
+The report's final numbers come from `20_final_measurements`: each switch
+alone, then all of them together, each measured the agreed way. A merge
 needs the part's own record. Every reported number comes from a Colab T4; a
 session on another GPU stays in the record but never counts.
 
@@ -158,7 +159,7 @@ gets its own folder of raw files, and the record has one row per session.
 ## Commits
 
 - Commit under your own name and the email on your GitHub account. In Colab,
-  type them into the notebook's first code cell: its save and measuring cells
-  commit under them. The professor grades individual contributions, and commit
+  type them into the notebook's details cell, near the top: its save and
+  measuring cells commit under them. The professor grades individual contributions, and commit
   history is part of the evidence.
 - Never commit `.env`, API keys or GitHub tokens.

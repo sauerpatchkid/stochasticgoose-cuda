@@ -158,9 +158,10 @@ Your file is a working stub: it compiles, and its function returns
   member's contribution, and the commits under your name are how the repo
   shows yours.
 - **Every number comes from Colab.** When your tests pass, save, open a pull
-  request with the last line `make test-pick` or `make test-expand` printed,
-  and Matt merges it. Timing a kernel with CUDA events, for E's tables, is a
-  piece still to be built.
+  request with your notebook's `PLAIN VERSION PASSES` line (it holds the last
+  line `make test-pick` or `make test-expand` printed), and Matt merges it.
+  Timing a kernel with CUDA events, for E's tables, is a piece still to be
+  built.
 - Add a row to [`contributions.md`](contributions.md) in the same branch.
 
 ## When something goes wrong

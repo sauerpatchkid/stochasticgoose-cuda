@@ -1,8 +1,8 @@
 # Project plan
 
-> The plan as it stands on 2026-11-19, for Colab only. The living project
-> overview carries the current status:
-> https://claude.ai/artifact/NQjQU73Q9kc2PJDqKbWWtL (ask Matt to share it).
+> The plan as it stands on 2026-11-30, for Colab only. What has been built and
+> measured so far is at the end, under "What the T4 has shown so far". For
+> anything newer, ask Matt.
 >
 > Earlier plans are kept for the record: [plan-2026-11-14.md](plan-2026-11-14.md),
 > the RTX 5090 version of this plan, and [plan-2026-10-28.md](plan-2026-10-28.md),
@@ -17,7 +17,7 @@ Changes that are not GPU techniques are extras: built last and reported apart.
 
 ## Where we start
 
-Part 0 measured the baseline on a free Colab T4 on Nov 18 (ls20, seed 0, 5,000
+Part 0 measured the baseline on a Colab T4 on Nov 18 (ls20, seed 0, 5,000
 moves, logging off; session `20261119-0230-2b18`). Full record:
 [results/baseline-t4.md](results/baseline-t4.md).
 
@@ -35,8 +35,8 @@ compared with the T4's.
 
 ## Ground rules
 
-- **Colab only.** Everything is built, tested and measured on free Colab with
-  a T4. One run of the finished project on the RTX 5090 may be added at the
+- **Colab only.** Everything is built, tested and measured on Colab with a
+  T4. One run of the finished project on the RTX 5090 may be added at the
   very end as a bonus. Nothing depends on it.
 - **GPU first.** The main results are the GPU parts, and each one names the
   class idea it uses. Extras are built last and reported in their own section.
@@ -107,16 +107,17 @@ change, and F, G and H skip GPU work instead of speeding it up.
 3. **The missing pieces**, which the parts depend on: the move-for-move check
    for Colab (A, B, L1, L3), the level check sized for a T4 (C, D, F, G, H, I),
    the wiring points in `custom_agents/action.py`, and kernel timing with CUDA
-   events (E).
+   events (E). The level check is built (Nov 30) and waits for its size; the
+   other three are not built yet.
 4. **The parts.** The partners choose from the handout and Matt takes what is
    left. Some parts chain: the `pick` kernel, then A, then the tuned `pick`; the
    `expand` kernel, then B, then the tuned `expand` (L1 fits here); D and the
    level check, then I if there is time; the extras last. If time runs short,
    cut from the bottom of the list of parts first.
 
-Code freeze is Nov 25 (tag `final-v1`). Result runs finish by Nov 27, the
-report and slides by Nov 29, and we present in the week of Nov 30 (the day is
-not set yet).
+Since Nov 29 there are no dates to plan around: as fast as possible, the most
+important parts first. Since Nov 30 every step has its own Colab notebook in
+`notebooks/`.
 
 ## How our kernels are built
 
@@ -149,15 +150,19 @@ move for move.
 - **Level check**: levels completed across seeds with the switch on, compared
   with the baseline. It is used where random draws or arithmetic change (C, D,
   F, G, H, I), because a move-for-move check cannot match once rounding changes.
-  It has to fit a T4: about 19 moves per second and 12 GB of RAM. **Not built yet.**
+  It has to fit a T4: about 19 moves per second and 12 GB of RAM. Built on
+  Nov 30: `bench/levels.py` and the notebook `04_level_check`. A part passes when
+  its levels in total are at least the lower of two totals of the unchanged
+  agent at the same size; the size is chosen from the notebook's `size` run.
 
-A part's check runs in the notebook's **Build and check my part** cell: choose
-it there, or type its command once it exists.
+A part's check runs in its own notebook, or in `04_level_check` for the level
+check.
 
 ## How results are measured
 
-Agreed on Nov 18. `make measure-part` (the notebook's section 5) does all of it
-for a part, and `make baseline-t4` (section 6) did it for the baseline.
+Agreed on Nov 18. `make measure-part` (run by a part's measuring notebook, for D
+`03_D_float16`) does all of it for a part, and `make baseline-t4` did it for the
+baseline.
 
 1. **The fixed test on a T4:** ls20, seed 0, 5,000 moves, logging off, games
    offline. The number is the steady speed over moves 2,000 to 5,000. One run
@@ -194,9 +199,9 @@ logged during runs.
   `opt-gpu-pick.md`), with one row per session.
 - E: one table per kernel with three rows, timed with CUDA events: the same job
   done with PyTorch's GPU functions, our plain kernel and our tuned kernel.
-- After the code freeze, one speed ladder on ls20: each GPU switch alone, then
-  all GPU switches together, then the extras on top, each as off/on pairs in
-  at least two sessions.
+- One speed ladder on ls20 at the end (`20_final_measurements`): each GPU switch
+  alone, then all GPU switches together, then the extras on top, each measured
+  the agreed way.
 - The report puts the GPU parts first, then the not-very-effective group with
   its measured bounds, then the extras.
 - If there is time, one run of the finished project on the RTX 5090, reported
@@ -225,10 +230,26 @@ process. These are Colab output, not in `docs/results/`.
   32,768 after the warm-up, and the loss stayed close to the 32-bit loss.
 - From the baseline's split, the full recipe could make a whole move about 2×
   faster. That is an estimate from timings outside the agent. The real number
-  comes from `make measure-part` once D is built.
+  comes from `make measure-part`: see "D in the agent" below.
 - Channels-last needs one extra step in the model: the frozen model's `.view()`
   fails on a channels-last tensor, so the tensor is made contiguous after the
   action head's pooling.
+
+**The A/A check** (Nov 30, the notebook `02_aa_check`). The measuring method
+was run with a switch that nothing reads, so both settings ran the same code.
+It showed no difference: 1.002 over 4 pairs, against a noise floor of 1.003.
+So the method does not invent a speed-up. The record is
+`docs/results/opt-aa-check.md` on the branch `infra/aa-check`.
+
+**D in the agent** (Nov 30, the notebook `03_D_float16`). All four switches are
+in `main`. A probe timed the settings the way the agent uses them, with the
+guess left in 32-bit: the training step took 201 ms unchanged, 95 ms in float16
+and 80 ms with all four settings, where the guess ran about 0.88× as fast
+(channels-last costs it a little). In the first of three measuring sessions the
+whole loop ran **2.20× faster** with all four switches on (20.5 to 45.1 moves
+per second), and the training step went from 41.0 to 14.6 ms per move. That
+number counts once two more sessions on other days agree and the level check
+passes. The record is on the branch `opt/d-train-math`.
 
 **One kernel call from Python** has only been timed on the RTX 5090 (Nov 14,
 `make build-check`): 9.9 µs to launch a kernel, 46 µs when 8 bytes are read

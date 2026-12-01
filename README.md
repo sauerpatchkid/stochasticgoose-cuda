@@ -6,8 +6,8 @@ The goal is to show the StochasticGoose ARC-AGI-3 agent running faster mainly
 through better use of the GPU, with ideas from the class: our own CUDA kernels
 on the agent's data path, and GPU settings for the CNN math, which stays in
 PyTorch. Each improvement sits behind its own switch, off by default.
-Everything is built, tested and measured on free Google Colab with a T4 GPU,
-and every reported number comes from there.
+Everything is built, tested and measured on Google Colab with a T4 GPU, and
+every reported number comes from there.
 
 - **Plan:** [docs/plan.md](docs/plan.md) (the parts, their order and how each one is checked)
 - **The two kernels:** [docs/kernels.md](docs/kernels.md) (what `expand` and `pick` must do, and how to work on one from Colab)
@@ -38,26 +38,33 @@ and every reported number comes from there.
 
 ## Setup: Google Colab
 
-Open [notebooks/colab_setup.ipynb](notebooks/colab_setup.ipynb) in Colab and
-choose a T4 GPU runtime. Cloning this private repo needs a GitHub personal
-access token, saved in Colab's Secrets panel as `GH_TOKEN`. It has to be a
-**classic** token with the **repo** scope: GitHub does not let a fine-grained
-token push to a repo in someone else's account, even for a collaborator.
+Every step of the project has its own Colab notebook in
+[notebooks/](notebooks/README.md), numbered in the order the project runs them.
+Open one from GitHub in Colab (*File → Open notebook → GitHub*, this repo,
+branch `main`) and choose a T4 GPU runtime. Cloning this private repo needs a
+GitHub personal access token, saved in Colab's Secrets panel as `GH_TOKEN`. It
+has to be a **classic** token with the **repo** scope: GitHub does not let a
+fine-grained token push to a repo in someone else's account, even for a
+collaborator.
 
-*Runtime → Run all* clones the repo, installs the pinned environment and the
-CUDA compiler, builds the kernels for the T4, runs the tests and ends with
-`READY` or `NOT READY`. The sections after that:
+Every notebook starts the same way: your name and email, the GPU, the clone,
+and the setup (the pinned environment, the CUDA compiler, and the kernels built
+for the T4, ending with `READY`). Then come the step's own cells, and the last
+cell packs everything the run printed into one zip and downloads it.
 
-| Section | What it is for |
+| Notebook | What it is for |
 |---|---|
-| 4. Your work | Switch to your part's branch, build and run your part's check, save (commit and push), bring in what others merged into `main` |
-| 5. Measure my part | Your part's switch off against on, the agreed way (`make measure-part`); the record goes to your branch |
-| 6. Measure the T4 baseline | The baseline record, `docs/results/baseline-t4.md` (`make baseline-t4`) |
-| 7. For Matt: hand-off files | Pack a branch from GitHub into a file, or apply a file and push it |
+| `00_setup_check` | Is this session ready? Its apply run brings in hand-off files of notebooks and docs |
+| `02_aa_check` | The measuring method with a switch nothing reads: it must show no difference |
+| `03_D_float16` | Part D: a probe of its settings, the apply of its code, and its measuring sessions |
+| `04_level_check` | The level check: its code, its size, the unchanged agent twice, and a part's check |
+| `06_part1_pick`, `07_part1_expand` | Part 1's two kernels: your branch, build and check, save |
+| the others | Outlines of the steps still to come |
 
-None of their cells does anything until you choose a branch, type a message or
-tick its box. Colab wipes the machine when the runtime disconnects, so save
-before you stop.
+Run all is for the start of a session; after that, run cells one at a time.
+Colab wipes the machine when the runtime disconnects, so save before you stop.
+`notebooks/colab_setup.ipynb` is the old single notebook. It stays until the
+numbered ones have replaced it.
 
 ## Without Colab
 
@@ -174,8 +181,8 @@ that affects start-up can't hide inside a speed number.
 
 - **Inside one session only.** Speeds are compared only within one Colab
   session (one machine, from start to restart), never across sessions.
-- **A part:** `make measure-part SWITCH=OPT_...`, which the notebook's section 5
-  runs. A throwaway run with the switch off, then 4 off/on pairs that take turns
+- **A part:** `make measure-part SWITCH=OPT_...`, which the part's measuring
+  notebook runs (for D, `03_D_float16`). A throwaway run with the switch off, then 4 off/on pairs that take turns
   at which goes first, each a fresh process, and one profiled pair (`STAGES=1`)
   for the time of each stage. Each pair gives one ratio, on over off. The noise
   floor is the largest ratio between two runs with the same setting in that
@@ -188,11 +195,16 @@ that affects start-up can't hide inside a speed number.
   `notebooks/` names the switch, so a typo cannot pass for "no speed-up". A
   switch that nothing reads is measured only on purpose, as an A/A check
   (`AA_CHECK=1`).
-- **The baseline:** `make baseline-t4` (section 6): a throwaway run, five timed
-  runs and one profiled run.
+- **The baseline:** `make baseline-t4`: a throwaway run, five timed runs and one
+  profiled run (measured on Nov 19 with the old notebook).
+- **The level check:** `bench/levels.py` (the notebook `04_level_check`), for the
+  parts that change the arithmetic or the random draws: levels completed over a
+  few games and seeds with the part's switches on, against the unchanged agent
+  run twice at the same size. A part passes when its total is at least the
+  lower of the two.
 - **Nothing is lost.** Every row saves the GPU, driver, CPU, RAM, commit,
   switches and session, and is written as soon as its run finishes. The
-  notebook's cells download a copy and push the record before the session ends.
+  notebooks push the record before the session ends and download a copy.
 
 | Switch | What it does |
 |---|---|
@@ -237,10 +249,10 @@ ARC-AGI-3-Agents/         vendored harness types (MIT)
 kernels/                  our CUDA kernels (expand.cu, pick.cu, check.cu) and their Makefile; builds libgoose.so
 goose_cuda.py             loads libgoose.so with ctypes: one Python function per kernel
 prof.py, bench_summary.py stage timers; start-up vs steady speed (Part 0)
-bench/                    Part 0 benchmarks and records; off/on pairs for a part (pairs.py); reference capture; build check; first look at D
+bench/                    Part 0 benchmarks and records; off/on pairs for a part (pairs.py); the level check (levels.py); reference capture; build check; first look at D
 tools/                    game download, environment report, CUDA compiler download, `make ready`
 tests/                    pytest checks; tests/reference/ holds the saved references
-notebooks/                Colab: setup in one Run all, then cells to work on any part, measure it, and pass hand-off files
+notebooks/                Colab: one notebook per step (notebooks/README.md lists them), and the old single notebook
 docs/                     the plan, the two kernels, contribution log, kept results
 games.txt                 the games this project uses
 ```
