@@ -103,23 +103,26 @@ allow is never chosen; and the fallback.
 
 ## Working on Colab
 
-Colab is the workstation and GitHub is the storage. Open
-[`notebooks/colab_setup.ipynb`](../notebooks/colab_setup.ipynb) in Colab; its
-first cell lists the one-time steps (a T4 runtime and a GitHub token). Then:
+Colab is the workstation and GitHub is the storage. Each kernel has its own
+notebook in [`notebooks/`](../notebooks/): `06_part1_pick.ipynb` for pick and
+`07_part1_expand.ipynb` for expand. Open yours in Colab from GitHub
+(*File → Open notebook → GitHub*, this repo, branch `main`). Its first cell
+lists the one-time steps (a T4 runtime and a GitHub token). Then, in each
+session:
 
 1. **Runtime → Run all.** It clones the repo, installs the pinned environment
-   and the CUDA compiler, builds the kernels for the T4 and runs the tests. It
-   must end with `READY` and no failed test.
-2. **Switch to my branch** (section 4 of the notebook), once per session:
-   choose `infra/part1-pick` or `infra/part1-expand`.
-3. **Edit your file** in Colab's file browser and save it.
-4. **Build and check my part**, with the check `make test-pick` or `make test-expand`.
-   Repeat 3 and 4.
-5. **Save my work** with a short message. It commits under your name and
+   and the CUDA compiler, builds the kernels for the T4, switches to your
+   branch (`infra/part1-pick` or `infra/part1-expand`), checks your kernel as
+   it is, and packs the session into one download.
+2. **Edit your file** in Colab's file browser and save it with Ctrl+S.
+3. **5. Build and check** runs `make kernels`, then `make test-pick` or
+   `make test-expand`. Repeat 2 and 3.
+4. **6. Save your work** with a short message. It commits under your name and
    pushes your branch to GitHub.
+5. **The last cell** packs the session and downloads it.
 
 Colab wipes the machine when the runtime disconnects, so save before you stop.
-In the next session, Run all and "Switch to my branch" bring your work back.
+In the next session, Run all brings your work back from your branch.
 
 The same steps as plain commands, for any Linux machine with an NVIDIA GPU:
 
