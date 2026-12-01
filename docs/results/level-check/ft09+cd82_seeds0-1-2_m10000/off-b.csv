@@ -1,0 +1,7 @@
+name,game,seed,moves,switches,levels,level_ups,actions,won,seconds,moves_per_s,gpu,torch,git_commit,git_dirty,code,session
+ft09+cd82_seeds0-1-2_m10000_off-b,ft09,0,10000,none,2,1@613 2@4671,10000,0,521.2,19.19,Tesla T4,2.8.0+cu128,5577fd7,0,ed05dd5,20261201-2157-91c0
+ft09+cd82_seeds0-1-2_m10000_off-b,ft09,1,10000,none,2,1@167 2@2691,10000,0,521.9,19.16,Tesla T4,2.8.0+cu128,5577fd7,0,ed05dd5,20261201-2157-91c0
+ft09+cd82_seeds0-1-2_m10000_off-b,ft09,2,10000,none,2,1@649 2@7008,10000,0,516.9,19.35,Tesla T4,2.8.0+cu128,5577fd7,0,ed05dd5,20261201-2157-91c0
+ft09+cd82_seeds0-1-2_m10000_off-b,cd82,0,10000,none,1,1@9,10000,0,512.2,19.52,Tesla T4,2.8.0+cu128,5577fd7,0,ed05dd5,20261201-2157-91c0
+ft09+cd82_seeds0-1-2_m10000_off-b,cd82,1,10000,none,1,1@8239,10000,0,508.9,19.65,Tesla T4,2.8.0+cu128,5577fd7,0,ed05dd5,20261201-2157-91c0
+ft09+cd82_seeds0-1-2_m10000_off-b,cd82,2,10000,none,1,1@5765,10000,0,510.2,19.6,Tesla T4,2.8.0+cu128,5577fd7,0,ed05dd5,20261201-2157-91c0
