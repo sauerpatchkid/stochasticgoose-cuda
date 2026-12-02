@@ -8,6 +8,7 @@
 // Until the plain version is launched below, goose_pick returns
 // GOOSE_NOT_WRITTEN and the tests in tests/test_pick.py are skipped.
 #include <cuda_runtime.h>
+#include <math.h>
 
 #include "goose.h"
 
@@ -18,18 +19,66 @@ struct PickResult {
     float prob;   // s(move), the sigmoid of the chosen move's score
 };
 
-// --- Part 1: the plain version ---------------------------------------------------
-// TODO: write pick_plain_kernel here, as ONE GPU thread that follows the rule in
-// goose.h step by step:
-//   1. walk the 4,101 scores once and add up the weights (in double): the total;
-//   2. walk them again, keeping the running sum, and stop at the first move
-//      whose running sum is above u * total;
-//   3. write that move and its s(move) into *result.
-// If the total is 0, take the fallback instead and write -(move + 1) as the move.
+__device__ inline float sigmoid_stable(float x) {
+    return (x >= 0.0f) ? (1.0f / (1.0f + expf(-x))) : (expf(x) / (1.0f + expf(x)));
+}
 
-// --- Part E: the tuned version ---------------------------------------------------
-// TODO (later): write the tuned kernel here, with many threads and the scan
-// pattern from class. It must choose the same move as the plain version.
+// plain version
+__global__ void pick_plain_kernel(const float *scores, int allowed, double u, PickResult *result){
+    float inv_coords = 1.0f/4096;
+    float total = 0.0f;
+    
+    for (int idx = 0; idx < 5; ++idx) {
+    		if(allowed & (1<<idx)){
+    			float sig = sigmoid_stable(scores[idx]);
+        		total += sig;
+    		}
+    }
+    if (allowed & (1 << 5)){
+    		for (int idx = 5; idx < 4101; ++idx) {
+        		float sig = sigmoid_stable(scores[idx]);
+        		total += sig * inv_coords;
+    		}
+    }
+
+    float target = u * total;
+    float running_sum = 0.0f;
+    int picked = 4100;
+
+	for (int idx = 0; idx < 5; ++idx) {
+    		if(allowed & (1<<idx)){
+    			float sig = sigmoid_stable(scores[idx])
+    			running_sum += sig;
+    			if (target < running_sum){
+    				picked = idx;
+    				break;
+    			}
+    		}
+    }
+    if (allowed & (1 << 5)){
+    		for (int idx = 5; idx < 4101; ++idx) {
+    			float sig = sigmoid_stable(scores[idx])
+    			running_sum += sig * inv_coords;
+    			if (target < running_sum){
+    				picked = idx;
+    				break;
+    			}
+    		}
+    }
+	
+    result->move = picked;
+    result->chosen_prob = sigmoid_stable(scores[picked]);
+
+    if (!(total > 0.0f)) {
+        result->move = -(picked + 1);
+        return;
+    }
+}
+
+// tuned version
+__global__ void pick_tuned_kernel(const float *scores, int allowed, double u, PickResult *result){
+    
+}
 
 // How many calls took the fallback. goose_pick_fallbacks() reports it.
 static long long fallback_calls = 0;
@@ -58,22 +107,17 @@ extern "C" {
 int goose_pick(const float *scores, int allowed, double u, int variant,
                void *gpu_result, int *move, float *prob)
 {
-    (void)scores;                           // delete once a kernel uses it
     allowed &= 63;                          // only the six ACTION bits count
     if (allowed == 0 || !(u >= 0.0 && u < 1.0)) return GOOSE_BAD_ARGUMENT;
     PickResult *result = (PickResult *)gpu_result;
 
     switch (variant) {
     case GOOSE_PLAIN:
-        // TODO: launch pick_plain_kernel here with one block of one thread,
-        // passing it scores, allowed, u and result. Then delete the
-        // "return GOOSE_NOT_WRITTEN" line.
-        return GOOSE_NOT_WRITTEN;
+        pick_plain_kernel<<<1,1>>>(scores, allowed, u, result);
         break;
     case GOOSE_TUNED:
-        // TODO (Part E): launch the tuned kernel here. Then delete the
-        // "return GOOSE_NOT_WRITTEN" line.
-        return GOOSE_NOT_WRITTEN;
+    		//TODO set grid and block sizes
+        pick_tuned_kernel<<<grid_size,block_size>>>(scores, allowed, u, result);
         break;
     default:
         return GOOSE_BAD_ARGUMENT;
