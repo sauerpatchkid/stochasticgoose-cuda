@@ -47,7 +47,7 @@ __global__ void pick_plain_kernel(const float *scores, int allowed, double u, Pi
 
 	for (int idx = 0; idx < 5; ++idx) {
     		if(allowed & (1<<idx)){
-    			float sig = sigmoid_stable(scores[idx])
+    			float sig = sigmoid_stable(scores[idx]);
     			running_sum += sig;
     			if (target < running_sum){
     				picked = idx;
@@ -57,7 +57,7 @@ __global__ void pick_plain_kernel(const float *scores, int allowed, double u, Pi
     }
     if (allowed & (1 << 5)){
     		for (int idx = 5; idx < 4101; ++idx) {
-    			float sig = sigmoid_stable(scores[idx])
+    			float sig = sigmoid_stable(scores[idx]);
     			running_sum += sig * inv_coords;
     			if (target < running_sum){
     				picked = idx;
