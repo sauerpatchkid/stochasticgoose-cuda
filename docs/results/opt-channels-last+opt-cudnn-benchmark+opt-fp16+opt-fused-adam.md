@@ -1,6 +1,6 @@
 # opt-channels-last+opt-cudnn-benchmark+opt-fp16+opt-fused-adam: the switch off against on
 
-Written by `bench/pairs_report.py` on 2026-12-01. Raw files: [`opt-channels-last+opt-cudnn-benchmark+opt-fp16+opt-fused-adam/`](opt-channels-last+opt-cudnn-benchmark+opt-fp16+opt-fused-adam/), one folder per session.
+Written by `bench/pairs_report.py` on 2026-12-02. Raw files: [`opt-channels-last+opt-cudnn-benchmark+opt-fp16+opt-fused-adam/`](opt-channels-last+opt-cudnn-benchmark+opt-fp16+opt-fused-adam/), one folder per session.
 
 **On:** `OPT_CHANNELS_LAST=1`, `OPT_CUDNN_BENCHMARK=1`, `OPT_FP16=1`, `OPT_FUSED_ADAM=1`. **Off:** no `OPT_*` switch. Nothing else differs between the two.
 
@@ -13,38 +13,39 @@ Written by `bench/pairs_report.py` on 2026-12-01. Raw files: [`opt-channels-last
 | Session | GPU | Code | Pairs | On/off (median) | Range | Noise floor | Shows |
 |---|---|---|---|---|---|---|---|
 | `20261201-0108-5d8c` | Tesla T4 | `6f160fa` | 4 | **2.197** (+119.7%) | 2.181–2.199 | 1.016 | faster |
+| `20261202-0031-d87a` | Tesla T4 | `6f160fa` | 4 | **2.161** (+116.1%) | 2.087–2.170 | 1.030 | faster |
 
-**Does it count?** 1 session on 1 day measured this code (`6f160fa`) on a Tesla T4. So far all show: faster. It counts once 3 sessions on different days agree.
+**Does it count?** 2 sessions on 2 days measured this code (`6f160fa`) on a Tesla T4. So far all show: faster. It counts once 3 sessions on different days agree.
 
 The code id names the files that run, everything outside `docs/` and `notebooks/`: commits that only add records have the same id.
 
-## Session `20261201-0108-5d8c`, the newest
+## Session `20261202-0031-d87a`, the newest
 
-**Machine:** Tesla T4 (15360 MiB), driver 580.82.07; Intel(R) Xeon(R) CPU @ 2.00GHz, 2 threads; 12.7 GiB RAM; PyTorch 2.8.0 (CUDA 12.8), Python 3.12.3; commit `e19e4be`, code `6f160fa`.
+**Machine:** Tesla T4 (15360 MiB), driver 580.82.07; Intel(R) Xeon(R) CPU @ 2.00GHz, 2 threads; 12.7 GiB RAM; PyTorch 2.8.0 (CUDA 12.8), Python 3.12.3; commit `5bae7b1`, code `6f160fa`.
 **Read by:** `opt/train_math.py`.
 
 | Run | Setting | Pair | Steady speed | One-time start-up | Whole run |
 |---|---|---|---|---|---|
-| 1 | off, throwaway (not counted) |  | 20.44 moves/s | 9.6 s | 254 s |
-| 2 | off | 1 | 20.44 moves/s | 5.4 s | 250 s |
-| 3 | on | 1 | 44.58 moves/s | 12.8 s | 125 s |
-| 4 | on | 2 | 44.98 moves/s | 11.7 s | 123 s |
-| 5 | off | 2 | 20.46 moves/s | 6.3 s | 251 s |
-| 6 | off | 3 | 20.63 moves/s | 7.2 s | 250 s |
-| 7 | on | 3 | 45.28 moves/s | 11.7 s | 122 s |
-| 8 | on | 4 | 45.15 moves/s | 12.5 s | 123 s |
-| 9 | off | 4 | 20.53 moves/s | 5.3 s | 249 s |
-| 10 | off, profiled (stage timers on, slower) |  | 20.27 moves/s | 7.0 s | 254 s |
-| 11 | on, profiled (stage timers on, slower) |  | 43.53 moves/s | 12.5 s | 127 s |
+| 1 | off, throwaway (not counted) |  | 21.30 moves/s | 11.4 s | 246 s |
+| 2 | off | 1 | 21.09 moves/s | 5.1 s | 242 s |
+| 3 | on | 1 | 44.00 moves/s | 12.4 s | 126 s |
+| 4 | on | 2 | 44.61 moves/s | 13.4 s | 126 s |
+| 5 | off | 2 | 20.60 moves/s | 4.9 s | 248 s |
+| 6 | off | 3 | 20.79 moves/s | 6.3 s | 247 s |
+| 7 | on | 3 | 44.81 moves/s | 12.5 s | 124 s |
+| 8 | on | 4 | 45.31 moves/s | 12.7 s | 123 s |
+| 9 | off | 4 | 20.88 moves/s | 4.5 s | 244 s |
+| 10 | off, profiled (stage timers on, slower) |  | 20.60 moves/s | 5.7 s | 248 s |
+| 11 | on, profiled (stage timers on, slower) |  | 43.49 moves/s | 12.0 s | 127 s |
 
 | Pair | Went first | Off | On | On/off |
 |---|---|---|---|---|
-| 1 | off | 20.44 | 44.58 | 2.1813 |
-| 2 | on | 20.46 | 44.98 | 2.1989 |
-| 3 | off | 20.63 | 45.28 | 2.1948 |
-| 4 | on | 20.53 | 45.15 | 2.1988 |
+| 1 | off | 21.09 | 44.00 | 2.0865 |
+| 2 | on | 20.60 | 44.61 | 2.1662 |
+| 3 | off | 20.79 | 44.81 | 2.1556 |
+| 4 | on | 20.88 | 45.31 | 2.1699 |
 
-Off: median 20.50 moves/s, range 20.44–20.63 (largest ratio 1.0096). On: median 45.07, range 44.58–45.28 (largest ratio 1.0158). Noise floor 1.0158; on/off median 2.1968, range 2.1813–2.1989: **faster**.
+Off: median 20.83 moves/s, range 20.60–21.09 (largest ratio 1.0238). On: median 44.71, range 44.00–45.31 (largest ratio 1.0299). Noise floor 1.0299; on/off median 2.1609, range 2.0865–2.1699: **faster**.
 
 ### What the switch changes inside a move
 
@@ -52,19 +53,19 @@ One profiled pair, 3,000 steady moves each. Each stage boundary waits for the GP
 
 | Stage | Off (ms per move) | On (ms per move) | Change |
 |---|---|---|---|
-| Training step (forward, backward, Adam) | 41.042 | 14.605 | -64.4% |
-| Model guess (forward, batch 1) | 3.269 | 3.454 | +5.7% |
-| Build training batch + copy to GPU | 1.915 | 1.897 | -0.9% |
-| Game step (engine) | 1.520 | 1.433 | -5.7% |
-| Move pick (incl. 2 score copies) | 0.670 | 0.648 | -3.2% |
-| Screen copy back to CPU | 0.180 | 0.172 | -4.3% |
-| Screen to 16 layers (CPU) | 0.148 | 0.144 | -2.9% |
-| Screen copy to GPU | 0.140 | 0.133 | -4.8% |
-| Pick 64 memories | 0.034 | 0.032 | -5.8% |
-| Frame comparison | 0.029 | 0.023 | -18.9% |
-| Hash (one-hot state + move) | 0.027 | 0.023 | -14.5% |
-| Screen to array | 0.017 | 0.012 | -27.2% |
-| Action + reasoning text | 0.016 | 0.013 | -22.0% |
-| Store in buffer | 0.007 | 0.003 | -61.0% |
-| Other Python work | 0.147 | 0.096 | -34.3% |
-| **A whole profiled move** | 49.345 | 22.972 | -53.4% |
+| Training step (forward, backward, Adam) | 40.035 | 14.403 | -64.0% |
+| Model guess (forward, batch 1) | 3.229 | 3.451 | +6.9% |
+| Build training batch + copy to GPU | 2.002 | 1.980 | -1.1% |
+| Game step (engine) | 1.563 | 1.524 | -2.5% |
+| Move pick (incl. 2 score copies) | 0.690 | 0.661 | -4.1% |
+| Screen copy back to CPU | 0.174 | 0.174 | -0.1% |
+| Screen to 16 layers (CPU) | 0.161 | 0.153 | -4.5% |
+| Screen copy to GPU | 0.140 | 0.135 | -3.3% |
+| Pick 64 memories | 0.035 | 0.034 | -2.9% |
+| Frame comparison | 0.025 | 0.024 | -3.1% |
+| Hash (one-hot state + move) | 0.024 | 0.023 | -3.5% |
+| Action + reasoning text | 0.014 | 0.011 | -19.5% |
+| Screen to array | 0.013 | 0.011 | -11.5% |
+| Store in buffer | 0.002 | 0.001 | -35.2% |
+| Other Python work | 0.108 | 0.088 | -18.6% |
+| **A whole profiled move** | 48.533 | 22.994 | -52.6% |

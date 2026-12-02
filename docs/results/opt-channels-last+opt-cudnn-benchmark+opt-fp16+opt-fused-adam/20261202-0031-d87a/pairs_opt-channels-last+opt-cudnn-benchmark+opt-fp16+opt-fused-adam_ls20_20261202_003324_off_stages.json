@@ -1,0 +1,139 @@
+{
+  "game": "ls20",
+  "agent_kind": "goose",
+  "seed": 3562366237,
+  "cap": 5000,
+  "moves": 5000,
+  "total_s": 248.37738188699996,
+  "moves_per_s": 20.130657477800316,
+  "warmup_moves": 2000,
+  "startup_s": 102.77692592700032,
+  "one_time_s": 5.709955287000554,
+  "steady_moves": 3000,
+  "steady_s": 145.60045595999964,
+  "steady_moves_per_s": 20.604331080008297,
+  "clock_drift_pct": -6.103237719871191e-07,
+  "gpu": "Tesla T4",
+  "torch": "2.8.0+cu128",
+  "git_commit": "5bae7b1",
+  "git_dirty": false,
+  "switches": {
+    "EVAL_LOG_METRICS": "0",
+    "EVAL_LOG_TRANSITIONS": "0",
+    "EVAL_MAX_ACTIONS": "5000",
+    "EVAL_SAVE_VIS": "0",
+    "EVAL_SEED": "0",
+    "PROF_STAGES": "1"
+  },
+  "stages": {
+    "window_moves": 3000,
+    "window_s": 145.60049654499971,
+    "moves_per_s": 20.604325336712098,
+    "boundary_us": 13.907000266044633,
+    "profiling_ms_per_move": 0.31961995144774846,
+    "net_moves_per_s": 20.740915746245793,
+    "stages": {
+      "train_step": {
+        "calls": 591,
+        "ms_per_move": 40.035066137946,
+        "ms_per_move_raw": 40.03780581699842,
+        "us_per_call": 203223.68597942137,
+        "share": 0.8303639336625162
+      },
+      "model_guess": {
+        "calls": 2977,
+        "ms_per_move": 3.22942697040556,
+        "ms_per_move_raw": 3.2432273503362317,
+        "us_per_call": 3254.377195571609,
+        "share": 0.06698127270183553
+      },
+      "batch_build": {
+        "calls": 591,
+        "ms_per_move": 2.0020412669476477,
+        "ms_per_move_raw": 2.0047809460000585,
+        "us_per_call": 10162.646025114962,
+        "share": 0.04152416923826834
+      },
+      "game_step": {
+        "calls": 3000,
+        "ms_per_move": 1.5633735917366114,
+        "ms_per_move_raw": 1.577280592002656,
+        "us_per_call": 1563.3735917366116,
+        "share": 0.032425799946114726
+      },
+      "move_pick": {
+        "calls": 2977,
+        "ms_per_move": 0.6895695800678064,
+        "ms_per_move_raw": 0.7033699599984781,
+        "us_per_call": 694.8971246904331,
+        "share": 0.014302304561360467
+      },
+      "copy_out": {
+        "calls": 2977,
+        "ms_per_move": 0.17375031906749427,
+        "ms_per_move_raw": 0.1875506989981659,
+        "us_per_call": 175.09269640661165,
+        "share": 0.003603740728662223
+      },
+      "onehot_cpu": {
+        "calls": 2977,
+        "ms_per_move": 0.16066637907078984,
+        "ms_per_move_raw": 0.17446675900146147,
+        "us_per_call": 161.9076712167852,
+        "share": 0.0033323678315616404
+      },
+      "copy_screen_h2d": {
+        "calls": 2977,
+        "ms_per_move": 0.1398581870723016,
+        "ms_per_move_raw": 0.15365856700297323,
+        "us_per_call": 140.93871723779134,
+        "share": 0.0029007868744892903
+      },
+      "frame_compare": {
+        "calls": 2954,
+        "ms_per_move": 0.025114763400930922,
+        "ms_per_move_raw": 0.038808522996229534,
+        "us_per_call": 25.505853149218943,
+        "share": 0.0005209031916856057
+      },
+      "sample": {
+        "calls": 591,
+        "ms_per_move": 0.03489054961437432,
+        "ms_per_move_raw": 0.037630228666785115,
+        "us_per_call": 177.10938890545341,
+        "share": 0.0007236619498919465
+      },
+      "hash": {
+        "calls": 2954,
+        "ms_per_move": 0.02391005506736595,
+        "ms_per_move_raw": 0.03760381466266457,
+        "us_per_call": 24.282384970243008,
+        "share": 0.0004959164376403345
+      },
+      "action_text": {
+        "calls": 2977,
+        "ms_per_move": 0.013935663731596529,
+        "ms_per_move_raw": 0.027736043662268155,
+        "us_per_call": 14.043329255891699,
+        "share": 0.0002890384273250569
+      },
+      "raw_frame": {
+        "calls": 2977,
+        "ms_per_move": 0.012622331730502387,
+        "ms_per_move_raw": 0.02642271166117401,
+        "us_per_call": 12.719850584987288,
+        "share": 0.00026179871894351485
+      },
+      "store": {
+        "calls": 2954,
+        "ms_per_move": 0.0016713393999149655,
+        "ms_per_move_raw": 0.01536509899521358,
+        "us_per_call": 1.6973656735764713,
+        "share": 3.46651096770173e-05
+      }
+    },
+    "other_ms_per_move": 0.10798176162658517,
+    "other_ms_per_move_raw": 0.2677917373504594,
+    "other_share": 0.0022396406200282
+  }
+}
